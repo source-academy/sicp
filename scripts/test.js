@@ -48,10 +48,10 @@ const USE_NATIVE_JS = IS_JAVASCRIPT && process.env.JS_SLANG === "0";
 
 // js-slang is only needed for the default JavaScript path; load it lazily so
 // the other paths do not depend on it.
-let createContext, runInContext, parseError, sourceLanguages;
+let createContext, runFiles, parseError;
 if (IS_JAVASCRIPT && !USE_NATIVE_JS) {
-  ({ createContext, runInContext, parseError } = require("js-slang"));
-  ({ sourceLanguages } = require("js-slang/dist/langs"));
+  ({ createContext, parseError } = require("js-slang"));
+  ({ runFiles } = require("js-slang/dist/runner"));
 }
 
 // The `sicp` package (generated from js-slang, same role as the Python
@@ -81,7 +81,6 @@ const DEFAULT_SOURCE_FOLDER = IS_PYTHON
     ? "programs_scm"
     : "programs_js";
 const DEFAULT_CHAPTER = 4;
-const DEFAULT_VARIANT = "default";
 
 // The generator writes the expected output as a trailing comment, using the
 // edition's line-comment marker: "// expected: ..." (JS), "# expected: ..."
@@ -104,53 +103,19 @@ let count_pass = 0;
 let count_fail = 0;
 
 /**
- * Returns true iff the given chapter and variant combination is supported.
- * https://github.com/source-academy/js-slang/blob/master/src/repl/repl.ts#L61-L76
+ * Runs a program with js-slang: the Source chapter, the transpiler, one file. js-slang 2 has no
+ * language variants (lazy, non-det, concurrent, substituter, interpreter).
  */
-function validChapterVariant(chapter, variant) {
-  if (variant === "interpreter") {
-    return true;
-  }
-  if (variant === "substituter" && (chapter === 1 || chapter === 2)) {
-    return true;
-  }
-  for (const lang of sourceLanguages) {
-    if (lang.chapter === chapter && lang.variant === variant) return true;
-  }
-  return false;
-}
-
-/**
- * Source Interpreter
- * https://github.com/source-academy/js-slang/blob/master/src/repl/repl.ts#L95-L110
- */
-async function interpret(code, chapter, variant) {
-  if (!validChapterVariant(chapter, variant)) {
-    console.log(
-      colors.red(
-        `The chapter and variant combination (${chapter}, ${variant}) provided is unsupported.`
-      )
-    );
-  }
-
-  const context = createContext(chapter, variant, undefined, undefined);
-
-  const options = {
-    scheduler: "preemptive",
-    executionMethod: ["interpreter", "non-det"].includes(variant)
-      ? "interpreter"
-      : "native",
-    variant: variant,
-    useSubst: variant === "substituter"
-  };
-
-  return runInContext(code, context, options).then(preludeResult => {
-    if (["finished", "suspended-non-det"].includes(preludeResult.status)) {
-      return preludeResult.value;
-    } else {
-      throw context.errors;
-    }
+async function interpret(code, chapter) {
+  const context = createContext(chapter);
+  const entrypoint = "/default.js";
+  const result = await runFiles({ [entrypoint]: code }, entrypoint, context, {
+    executionMethod: "transpiler"
   });
+  if (result.status === "finished") {
+    return result.value;
+  }
+  throw context.errors;
 }
 
 /**
@@ -164,13 +129,13 @@ function interpretNative(code) {
   return new vm.Script(code).runInContext(context);
 }
 
-async function test(test_name, chapter, variant, source_code, expected_output) {
+async function test(test_name, chapter, source_code, expected_output) {
   console.log(`${test_name}, expecting: ${expected_output}`);
 
   try {
     const test_output = USE_NATIVE_JS
       ? interpretNative(source_code)
-      : await interpret(source_code, chapter, variant);
+      : await interpret(source_code, chapter);
 
     let pass = false;
     if (typeof test_output != "string") {
@@ -465,15 +430,15 @@ async function test_source(file_path) {
 
   // handle chapter and variant
   let chapter = DEFAULT_CHAPTER;
-  let variant = DEFAULT_VARIANT;
   if ((mobj = /chapter=\s*(\d+)/.exec(lines[0]))) {
     chapter = parseInt(mobj[1]);
   }
-  if ((mobj = /variant=\s*(\S+)/.exec(lines[0]))) {
-    variant = mobj[1];
+  if (!USE_NATIVE_JS && (mobj = /variant=\s*(\S+)/.exec(lines[0])) && mobj[1] !== "default") {
+    console.log(`${file_path}: SKIPPED, js-slang has no "${mobj[1]}" variant`);
+    return;
   }
 
-  return await test(file_path, chapter, variant, source_code, expected_output);
+  return await test(file_path, chapter, source_code, expected_output);
 }
 
 async function test_root(path) {

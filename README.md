@@ -63,7 +63,7 @@ yarn test
 yarn test -- programs_js/chapter1
 ```
 
-By default this runs through **js-slang**. Set `JS_SLANG=0` (`yarn test:native`) to instead run natively on Node, using the [`sicp`](https://www.npmjs.com/package/sicp) npm package — the JS analogue of `sourceacademy-sicp` below: it re-exports js-slang's predeclared primitives (`pair`, `head`, `tail`, `math_*`, ...) as plain functions, generated from the [js-slang](https://github.com/source-academy/js-slang) repo. Unlike js-slang there's no chapter/variant gating; `sicp` exposes everything unconditionally.
+By default this runs through **js-slang**. Set `JS_SLANG=0` (`yarn test:native`) to instead run natively on Node, using the [`sicp`](https://www.npmjs.com/package/sicp) npm package — the JS analogue of `sourceacademy-sicp` below: it re-exports js-slang's predeclared primitives (`pair`, `head`, `tail`, `math_*`, ...) as plain functions, generated from the [js-slang](https://github.com/source-academy/js-slang) repo. Unlike js-slang there's no chapter/variant gating; `sicp` exposes everything unconditionally. js-slang 2 has no language variants, so a program marked with one (`concurrent`, `lazy`, `non-det`) is skipped when running through js-slang, but runs natively.
 
 ### SICPy (Python)
 
