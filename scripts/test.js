@@ -103,8 +103,7 @@ let count_pass = 0;
 let count_fail = 0;
 
 /**
- * Runs a program with js-slang: the Source chapter, the transpiler, one file. js-slang 2 has no
- * language variants (lazy, non-det, concurrent, substituter, interpreter).
+ * Runs a program with js-slang: the Source chapter, the transpiler, one file.
  */
 async function interpret(code, chapter) {
   const context = createContext(chapter);
@@ -428,13 +427,13 @@ async function test_source(file_path) {
     return test_scheme(file_path, expected_output);
   }
 
-  // handle chapter and variant
+  // handle chapter and skip-test
   let chapter = DEFAULT_CHAPTER;
   if ((mobj = /chapter=\s*(\d+)/.exec(lines[0]))) {
     chapter = parseInt(mobj[1]);
   }
-  if (!USE_NATIVE_JS && (mobj = /variant=\s*(\S+)/.exec(lines[0])) && mobj[1] !== "default") {
-    console.log(`${file_path}: SKIPPED, js-slang has no "${mobj[1]}" variant`);
+  if (/\bskip-test\b/.test(lines[0])) {
+    console.log(`${file_path}: SKIPPED, it needs a language variant that js-slang no longer has`);
     return;
   }
 
