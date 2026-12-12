@@ -10,6 +10,7 @@ import {
 import { recursiveProcessTextLatex, processTextLatex } from "../parseXmlLatex";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
+import { makePlaygroundHash } from "./playgroundHash.js";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
 const lang = getEdition().language;
@@ -344,19 +345,7 @@ export const processSnippetPdf = (node, writeTo) => {
       );
       // in this version we dont have access to the current chapter
       const chap = 4; // hard-wire chapter to 4
-      let variant = node.getAttribute("VARIANT");
-      if (variant) {
-        variant = "variant=" + variant + "&";
-      } else {
-        variant = "";
-      }
-      // See processSnippetJson.js for why Python needs a different hash
-      // scheme (language=/variant= via the Conductor language directory,
-      // rather than chap=/variant= from the js-slang Chapter enum).
-      const hash =
-        lang.key === "py"
-          ? "language=python&variant=" + chap + "&prgrm=" + compressed
-          : "chap=" + chap + variant + "&prgrm=" + compressed;
+      const hash = makePlaygroundHash(lang.key, chap, compressed);
       const url = sourceAcademyURL + "/playground\\#" + hash;
 
       const chunks = (codeStr + "\n").match(

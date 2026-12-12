@@ -9,6 +9,7 @@ import { chapterIndex } from "../parseXmlHtml";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { processRuneModule } from "./processModuleImports.js";
 import { getEdition } from "../editions.js";
+import { makePlaygroundHash } from "./playgroundHash.js";
 
 // Language-specific details of the edition (JAVASCRIPT* tags, "//", "SICP JS").
 const lang = getEdition().language;
@@ -174,15 +175,8 @@ export const processSnippetHtml = (node, writeTo, split) => {
       const explicit_chap = node.getAttribute("CHAP");
       const implicit_chap = explicit_chap ? explicit_chap : current_chap;
       const chap = implicit_chap === "5" ? "4" : implicit_chap;
-      let variant = node.getAttribute("VARIANT");
       let ext = node.getAttribute("EXT");
       let importStatement = "";
-
-      if (variant) {
-        variant = "&variant=" + variant;
-      } else {
-        variant = "";
-      }
 
       if (ext === "RUNES") {
         importStatement =
@@ -203,13 +197,7 @@ export const processSnippetHtml = (node, writeTo, split) => {
           exampleStr
       );
 
-      // See processSnippetJson.js for why Python needs a different hash
-      // scheme (language=/variant= via the Conductor language directory,
-      // rather than chap=/variant= from the js-slang Chapter enum).
-      const makeHash =
-        lang.key === "py"
-          ? program => "language=python&variant=" + chap + "&prgrm=" + program
-          : program => "chap=" + chap + variant + "&prgrm=" + program;
+      const makeHash = program => makePlaygroundHash(lang.key, chap, program);
 
       const url = sourceAcademyURL + "/playground#" + makeHash(compressed);
 

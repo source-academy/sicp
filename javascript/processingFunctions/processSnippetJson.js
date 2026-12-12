@@ -8,6 +8,7 @@ import { chapterIndex } from "../parseXmlJson";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { processRuneModule } from "./processModuleImports.js";
 import { getEdition } from "../editions.js";
+import { makePlaygroundHash } from "./playgroundHash.js";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
 const lang = getEdition().language;
@@ -205,15 +206,8 @@ export const processSnippetJson = (node, snippet) => {
       // (register machines uses the "full" chapter 4 language in both), so
       // it's capped at 4.
       const chap = implicit_chap === "5" ? "4" : implicit_chap;
-      let variant = node.getAttribute("VARIANT");
       let ext = node.getAttribute("EXT");
       let importStatement = "";
-
-      if (variant) {
-        variant = "&variant=" + variant;
-      } else {
-        variant = "";
-      }
 
       if (ext === "RUNES") {
         importStatement =
@@ -234,18 +228,9 @@ export const processSnippetJson = (node, snippet) => {
       );
 
       // The frontend's embedded evaluator reads this hash to pick which
-      // sublanguage/chapter to open the snippet in (see Playground.tsx's
-      // handleHash). Source (JavaScript) chapters are part of the js-slang
-      // Chapter enum and are addressed via chap=/variant=; Python isn't --
-      // it's a Conductor-based language directory entry (python1..python4)
-      // addressed via language=/variant= instead. Sending the Source-style
-      // hash for Python content leaves the evaluator on whatever chapter it
-      // already had open (e.g. always chapter 1), since chap= isn't
-      // meaningful to a non-Source language.
-      const makeHash =
-        lang.key === "py"
-          ? program => "language=python&variant=" + chap + "&prgrm=" + program
-          : program => "chap=" + chap + variant + "&prgrm=" + program;
+      // language and chapter to open the snippet in (see Playground.tsx's
+      // handleHash), by the names of the language directory.
+      const makeHash = program => makePlaygroundHash(lang.key, chap, program);
 
       if (reqStr) {
         let prependLength = reqStr.split("\n").length;

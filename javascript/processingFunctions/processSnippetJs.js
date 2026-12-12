@@ -71,8 +71,10 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
       if (node.getAttribute("CHAP")) {
         writeTo.push("chapter=" + node.getAttribute("CHAP") + " ");
       }
+      // The snippet needs a language variant (lazy, non-det, concurrent), which js-slang no longer
+      // has, so scripts/test.js does not run it.
       if (node.getAttribute("VARIANT")) {
-        writeTo.push("variant=" + node.getAttribute("VARIANT") + " ");
+        writeTo.push("skip-test ");
       }
       writeTo.push("\n");
     }
