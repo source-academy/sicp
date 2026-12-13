@@ -1,11 +1,8 @@
 // The hash of a link to the playground of Source Academy, which opens a program in a language of
-// the language directory. The directory names a language by a base name and a chapter
-// ("source4", "python2"), written as language=source&variant=4, and an evaluator by what follows
-// the language id ("source4Default", written as evaluator=Default).
+// the language directory. A language of the directory is a programming language and a chapter
+// ("javascript4", "python2"), written as language=javascript4. The evaluator is left out, which
+// means the first evaluator of the language.
 export const makePlaygroundHash = (langKey, chap, program) => {
-  const language =
-    langKey === "py"
-      ? "language=python&variant=" + chap
-      : "language=source&variant=" + chap + "&evaluator=Default";
-  return language + "&prgrm=" + program;
+  const language = (langKey === "py" ? "python" : "javascript") + chap;
+  return "language=" + language + "&prgrm=" + program;
 };
