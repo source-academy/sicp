@@ -82,6 +82,12 @@ const DEFAULT_SOURCE_FOLDER = IS_PYTHON
     : "programs_js";
 const DEFAULT_CHAPTER = 4;
 
+// The sections of the JavaScript edition whose programs are written for the lazy, the
+// non-deterministic (amb) or the concurrent language, which no evaluator has: 3.4.2 (concurrency),
+// 4.2.1 (lazy evaluation) and 4.3 (amb).
+const NEEDS_OTHER_EVALUATOR =
+  /chapter3[\\/]section4[\\/]subsection2[\\/]|chapter4[\\/]section2[\\/]subsection1[\\/]|chapter4[\\/]section3[\\/]/;
+
 // The generator writes the expected output as a trailing comment, using the
 // edition's line-comment marker: "// expected: ..." (JS), "# expected: ..."
 // (Python), or "; expected: ..." (Scheme). See
@@ -120,7 +126,7 @@ async function interpret(code, chapter) {
 /**
  * Runs a program natively on Node, with the `sicp` package's predeclared
  * SICP JS primitives (pair, head, tail, math_*, ...) in scope. Unlike
- * js-slang there is no chapter/variant gating: `sicp` exposes everything
+ * js-slang there is no chapter gating: `sicp` exposes everything
  * unconditionally, so JS_SLANG=0 ignores both.
  */
 function interpretNative(code) {
@@ -427,14 +433,14 @@ async function test_source(file_path) {
     return test_scheme(file_path, expected_output);
   }
 
-  // handle chapter and skip-test
+  if (NEEDS_OTHER_EVALUATOR.test(file_path)) {
+    console.log(`${file_path}: SKIPPED, it needs a lazy, non-deterministic or concurrent evaluator`);
+    return;
+  }
+
   let chapter = DEFAULT_CHAPTER;
   if ((mobj = /chapter=\s*(\d+)/.exec(lines[0]))) {
     chapter = parseInt(mobj[1]);
-  }
-  if (/\bskip-test\b/.test(lines[0])) {
-    console.log(`${file_path}: SKIPPED, it needs a language variant that js-slang no longer has`);
-    return;
   }
 
   return await test(file_path, chapter, source_code, expected_output);

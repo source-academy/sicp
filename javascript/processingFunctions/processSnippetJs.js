@@ -66,17 +66,10 @@ const recursiveGetRequires = (name, seen) => {
 export const processSnippetJs = (node, writeTo, fileFormat) => {
   const jsSnippet = node.getElementsByTagName(lang.blockTag)[0];
   if (jsSnippet) {
-    if (node.getAttribute("CHAP") || node.getAttribute("VARIANT")) {
-      writeTo.push(lang.commentPrefix + " ");
-      if (node.getAttribute("CHAP")) {
-        writeTo.push("chapter=" + node.getAttribute("CHAP") + " ");
-      }
-      // The snippet needs a language variant (lazy, non-det, concurrent), which js-slang no longer
-      // has, so scripts/test.js does not run it.
-      if (node.getAttribute("VARIANT")) {
-        writeTo.push("skip-test ");
-      }
-      writeTo.push("\n");
+    if (node.getAttribute("CHAP")) {
+      writeTo.push(
+        lang.commentPrefix + " chapter=" + node.getAttribute("CHAP") + " \n"
+      );
     }
 
     // JavaScript source for running. Overrides JAVASCRIPT if present.
