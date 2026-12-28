@@ -163,7 +163,7 @@ const processTextFunctions = {
   // Text tags: tag that is parsed as text
   "#text": (node, obj) => {
     // ignore the section/subsection tags at the end of chapter/section files
-    if (!node.nodeValue.match(/&(\w|\.|\d)+;/)) {
+    if (!node.nodeValue.match(/&[\w.]+;/)) {
       const body = node.nodeValue;
       if (body.trim()) {
         processText(body, obj);
@@ -275,7 +275,7 @@ const processTextFunctions = {
 
   META: (node, obj) => {
     let s = node.firstChild.nodeValue;
-    s = s.replace(/-/g, "-").replace(/ /g, "\\ ");
+    s = s.replace(/ /g, "\\ ");
     addBodyToObj(obj, node, s);
   },
 
