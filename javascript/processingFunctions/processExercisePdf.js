@@ -32,7 +32,7 @@ const processExercisePdf = (node, writeTo) => {
   writeTo.push("\n\\end{Exercise}\n");
 
   if (solution) {
-    /// TODO: change this format
+    /// TODO(#1435): change this format
     answers.push("\n\\begin{Answer}[ref={" + labelName + "}]\n");
     recursiveProcessTextLatex(solution.firstChild, answers);
     answers.push("\n\\end{Answer}\n");
