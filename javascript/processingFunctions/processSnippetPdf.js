@@ -179,7 +179,7 @@ export const processSnippetPdf = (node, writeTo) => {
     if (jsSnippet || jsOutputSnippet) {
       if (inList) {
         /// writeTo.push("****\\\\");
-        writeTo.push("\\\\"); // FIXME: when we remove the use of \par from PromptInputSpace this edge case goes away
+        writeTo.push("\\\\"); // FIXME(#1435): when we remove the use of \par from PromptInputSpace this edge case goes away
       } else {
         writeTo.push("\\PromptInputSpace");
       }
