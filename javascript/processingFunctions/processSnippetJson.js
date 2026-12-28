@@ -68,7 +68,7 @@ export const recursivelyProcessTextSnippetJson = (node, writeTo) => {
 
   const name = node.nodeName;
   if (name === "#text") {
-    if (!node.nodeValue.match(/&(\w|\.|\d)+;/)) {
+    if (!node.nodeValue.match(/&[\w.]+;/)) {
       let s = node.nodeValue;
       writeTo.push(s);
     }
