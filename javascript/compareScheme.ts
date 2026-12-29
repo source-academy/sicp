@@ -1,5 +1,3 @@
-// Compares the Scheme edition (json_scm) with Andres Raba's online edition and
-// writes every difference to compare_scm/report.md.
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -110,6 +108,9 @@ function readOurNode(node: any, out: string[], content: Content): void {
   }
   if (typeof node.body === "string") out.push(node.body);
   if (typeof node.author === "string") out.push(" " + node.author + " ");
+  // only an epigraph's attribution has a title beside its author
+  if (node.author !== undefined && typeof node.title === "string")
+    out.push(" " + node.title + " ");
   if (typeof node.date === "string") out.push(" " + node.date + " ");
   readOurNode(node.child, out, content);
   if (["TEXT", "LI", "TD", "SUBHEADING", "BR"].includes(node.tag))
