@@ -162,7 +162,14 @@ function readReferenceNode(node: any, out: string[], content: Content): void {
   )
     return;
   if (name === "math") {
-    addFormula(mathText(node), out, content);
+    // flattened, a subscript such as a_n would pass for the name "an"
+    const structured = ["msub", "msup", "msubsup", "mfrac"].some(
+      tag => node.getElementsByTagName(tag).length > 0
+    );
+    if (structured) {
+      content.formulas.push(mathText(node));
+      out.push(" ");
+    } else addFormula(mathText(node), out, content);
     return;
   }
   if (name === "pre") {
