@@ -1,6 +1,6 @@
 // Plain-Markdown export of the book, mirroring the content selection of the
 // PDF pipeline (parseXmlLatex.js / processSnippetPdf.js): PDF_ONLY content is
-// included, WEB_ONLY and the SCHEME side of SPLIT/SPLITINLINE are dropped.
+// included, WEB_ONLY and the other language's side of SPLIT/SPLITINLINE are dropped.
 //
 // Unlike the PDF, LaTeX isn't available to number chapters/sections/
 // footnotes/exercises/figures/tables, so this module reimplements that
@@ -16,11 +16,12 @@
 // walks produce the same numbering.
 
 import { getChildrenByTagName, ancestorHasTag } from "./utilityFunctions.js";
-import { getEdition } from "./editions.js";
+import { getEdition, getCompanionLanguage } from "./editions.js";
 import replaceTagWithSymbol from "./processingFunctions/replaceTagWithSymbol.js";
 import recursiveProcessPureText from "./processingFunctions/recursiveProcessPureText.js";
 
 const lang = getEdition().language;
+const companionTag = getCompanionLanguage().blockTag;
 
 const fenceLanguage =
   lang.key === "py" ? "python" : lang.key === "js" ? "javascript" : "";
@@ -124,7 +125,7 @@ const tagsToRemove = new Set([
   "SEEALSO",
   "OPEN",
   "CLOSE",
-  "SCHEME",
+  companionTag,
   "PDF_ONLY",
   "SOLUTION", // consumed explicitly by EXERCISE, ignored otherwise
   "LABEL", // consumed explicitly wherever a number needs to be recorded
@@ -169,8 +170,7 @@ const heading = (level, text) => {
 // prose), but unlike recursiveProcessPureText it doesn't silently drop
 // element children it doesn't special-case (that function only visits
 // #text nodes, so e.g. a <META> metavariable placeholder disappears
-// entirely instead of just losing its markup). SCHEME is dropped since it's
-// the other edition's code, and SPLIT/SPLITINLINE are transparent wrappers.
+// entirely instead of just losing its markup). The other language's code is dropped, and SPLIT/SPLITINLINE are transparent wrappers.
 const codeTextHandlers = {
   META: (node, writeTo) => {
     writeTo.push(
@@ -180,7 +180,7 @@ const codeTextHandlers = {
   SPLIT: (node, writeTo) => recursiveProcessCodeText(node.firstChild, writeTo),
   SPLITINLINE: (node, writeTo) =>
     recursiveProcessCodeText(node.firstChild, writeTo),
-  SCHEME: () => {},
+  [companionTag]: () => {},
   "#comment": () => {}
 };
 
