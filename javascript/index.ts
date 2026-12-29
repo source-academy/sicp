@@ -439,6 +439,11 @@ async function main() {
 
     await recursiveXmlToHtmlInOrder("parseXml");
     writeSearchData(outputDir);
+    // The title page of the book, which the frontend shows above the contents
+    fs.copyFileSync(
+      path.join(__dirname, "..", "front", edition.language.key + ".json"),
+      path.join(outputDir, "front.json")
+    );
     //testIndexSearch();
   }
 }
