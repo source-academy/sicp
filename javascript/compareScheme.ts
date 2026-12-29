@@ -228,8 +228,14 @@ const words = (text: string): string[] =>
       .match(/[\p{L}\p{N}]+(?:['.][\p{L}\p{N}]+)*/gu) ?? []
   ).filter(word => !/^(chapters?|exercises?|figures?|sections?)$/i.test(word));
 
+// Comments are left out. Strings are matched first, because they may contain a
+// semicolon.
 const codeTokens = (code: string): string[] =>
-  code.replace(/[‘’]/g, "'").match(/[()']|"[^"]*"|[^\s()'"]+/g) ?? [];
+  (
+    code
+      .replace(/[‘’]/g, "'")
+      .match(/"(?:\\.|[^"\\])*"|;[^\n]*|[()']|[^\s()'";]+/g) ?? []
+  ).filter(token => !token.startsWith(";"));
 
 const GREEK =
   "alpha α beta β gamma γ delta δ epsilon ε theta θ lambda λ mu μ pi π rho ρ " +
@@ -381,7 +387,7 @@ function forms(program: string): string[] {
   const result: string[] = [];
   let current: string[] = [];
   let depth = 0;
-  for (const token of codeTokens(program.replace(/;.*$/gm, ""))) {
+  for (const token of codeTokens(program)) {
     current.push(token);
     if (token === "(") depth++;
     else if (token === ")") depth--;
