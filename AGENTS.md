@@ -8,7 +8,7 @@ The book and its processing scripts. Use the scripts in `package.json` (Yarn 1, 
 * Sources of the book: `xml/` (JavaScript edition), `xml_py/` (Python edition) and `static/`. The scripts in `javascript/` turn them into the other formats: `yarn json`, `yarn md`, `yarn split` (web), `yarn pdf`, `yarn programs` (the example programs).
 * Test the example programs: `yarn test` (js-slang), `yarn test:native` (Node), `yarn test:py`, `yarn test:scm`; pass a folder to scope a run. They take a long time; run the scoped version.
 * `yarn checktags` finds bad tags in the XML.
-* `pdf` and the web build need LaTeX and other tools; the instructions are in the [wiki](https://github.com/source-academy/sicp/wiki), not in the README.
+* `pdf` needs LaTeX and other tools; see [docs/development.md](docs/development.md). The XML tags are described in [docs/authoring.md](docs/authoring.md).
 * Changing the text of the book is an editorial decision: do not reword, reflow or "clean up" content in `xml/`, `xml_py/` or `static/` as part of a code task.
 
 ## Comments
