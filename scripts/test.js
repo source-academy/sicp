@@ -88,6 +88,9 @@ const DEFAULT_CHAPTER = 4;
 const NEEDS_OTHER_EVALUATOR =
   /chapter3[\\/]section4[\\/]subsection2[\\/]|chapter4[\\/]section2[\\/]subsection1[\\/]|chapter4[\\/]section3[\\/]/;
 
+// The same for the SICPy programs that are written for those languages.
+const PY_NEEDS_OTHER_EVALUATOR = /[\\/]\d+_prime_sum_pair_non_det\.py$/;
+
 // The generator writes the expected output as a trailing comment, using the
 // edition's line-comment marker: "// expected: ..." (JS), "# expected: ..."
 // (Python), or "; expected: ..." (Scheme). See
@@ -427,6 +430,10 @@ async function test_source(file_path) {
   const expected_output = mobj[1];
 
   if (IS_PYTHON) {
+    if (PY_NEEDS_OTHER_EVALUATOR.test(file_path)) {
+      console.log(`${file_path}: SKIPPED, it needs a non-deterministic evaluator`);
+      return;
+    }
     return test_python(file_path, expected_output);
   }
   if (IS_SCHEME) {
