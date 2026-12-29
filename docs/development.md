@@ -20,7 +20,7 @@ yarn install --frozen-lockfile
 | --- | --- |
 | `yarn pdf` | the PDF, in `latex_pdf_<edition>` |
 | `yarn split` | the side-by-side comparison with Scheme, for the web |
-| `yarn json` | the sections, table of contents and search data for the interactive textbooks |
+| `yarn json` | the sections, table of contents, search data and title page for the interactive textbooks |
 | `yarn md` | the whole book as one Markdown file |
 | `yarn programs` | the example programs, one file per snippet |
 | `yarn prepare` | collects what has been built into `docs_out`, the folder that is published |
@@ -37,6 +37,8 @@ yarn try
 ```
 
 This serves `docs_out` on port 8080. In a [frontend](https://github.com/source-academy/frontend) checkout, set `REACT_APP_SICPJS_BACKEND_URL="http://127.0.0.1:8080/"` in `.env`.
+
+The title page of each edition (authors and licences) is `front/<edition>.json`.
 
 ## Testing the example programs
 
