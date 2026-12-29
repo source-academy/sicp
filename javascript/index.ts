@@ -99,14 +99,10 @@ const unpublishedChapterDir = (dirName: string): boolean => {
   return match !== null && Number(match[1]) > publishedChapterCount;
 };
 
+// Recursive, because files are translated concurrently: a folder can be needed
+// before the one that contains it has been made.
 const ensureDirectoryExists = (path, cb) => {
-  fs.mkdir(path, err => {
-    if (err) {
-      if (err.code == "EEXIST") cb(null);
-      // ignore the error if the folder already exists
-      else cb(err); // something else went wrong
-    } else cb(null); // successfully created folder
-  });
+  fs.mkdir(path, { recursive: true }, err => cb(err));
 };
 
 async function translateXml(filepath, filename, option) {
@@ -196,12 +192,8 @@ async function translateXml(filepath, filename, option) {
       filepath,
       filename.replace(/\.xml$/, "") + ""
     );
-    ensureDirectoryExists(path.join(outputDir, filepath), err => {});
     ensureDirectoryExists(relativeFileDir, err => {
-      if (err) {
-        //console.log(err);
-        return;
-      }
+      if (err) throw err;
       parseXmlJs(doc, writeTo, relativeFileDir);
     });
     return;
