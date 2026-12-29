@@ -66,9 +66,9 @@ yarn test:py:cpython -- programs_py/chapter1/section1
 
 * `yarn lint` (Prettier over `javascript/`)
 * the SICP JS programs with `js-slang`
-* the SICPy programs of chapters 1 to 3 with CPython
+* the SICPy programs with CPython and with `py-slang`
 
-The other test runs are informational: they can fail without failing the check. Read their logs to see their state.
+The native JavaScript and the Scheme test runs are informational: they can fail without failing the check. Read their logs to see their state.
 
 ## Deployment
 
