@@ -54,8 +54,6 @@ function addFormula(formula: string, out: string[], content: Content): void {
   out.push(name === undefined ? " " : ` ${name} `);
 }
 
-// ---------------------------------------------------------------- our side
-
 function readOurNode(node: any, out: string[], content: Content): void {
   if (Array.isArray(node)) {
     for (const child of node) readOurNode(child, out, content);
@@ -107,12 +105,12 @@ function readOurNode(node: any, out: string[], content: Content): void {
       return;
   }
   if (typeof node.body === "string") out.push(node.body);
+  readOurNode(node.child, out, content);
+  // an epigraph's attribution follows its quotation; only it has a title here
   if (typeof node.author === "string") out.push(" " + node.author + " ");
-  // only an epigraph's attribution has a title beside its author
   if (node.author !== undefined && typeof node.title === "string")
     out.push(" " + node.title + " ");
   if (typeof node.date === "string") out.push(" " + node.date + " ");
-  readOurNode(node.child, out, content);
   if (["TEXT", "LI", "TD", "SUBHEADING", "BR"].includes(node.tag))
     out.push(" ");
 }
@@ -130,8 +128,6 @@ function readOurs(files: string[]): Content {
   }
   return content;
 }
-
-// ---------------------------------------------------------- reference side
 
 const attr = (node: any, name: string): string =>
   node.getAttribute?.(name) ?? "";
@@ -216,8 +212,6 @@ function readReference(dir: string, file: string): Content {
   content.text.push(out.join(""));
   return content;
 }
-
-// -------------------------------------------------------------- comparison
 
 // The reference writes "Exercise 1.1 and Exercise 1.2" where the book has
 // "exercises 1.1 and 1.2", and capitalises "Chapter" and others, so these words
@@ -385,7 +379,6 @@ function compareUnordered(
   return findings;
 }
 
-// The top-level expressions of a program, without its comments.
 function forms(program: string): string[] {
   const result: string[] = [];
   let current: string[] = [];
@@ -511,8 +504,6 @@ function compare(ref: Content, ours: Content): Finding[] {
   );
   return findings;
 }
-
-// ------------------------------------------------------------------- main
 
 function fetchReference(): string {
   const dir = join(OUT, "reference");
