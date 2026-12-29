@@ -21,7 +21,7 @@ See also the [Resources for Learners, Educators and Researchers](https://about.s
 
 [![CC BY-SA 4.0][cc-by-nc-sa-image]][cc-by-nc-sa]
 
-The [print version of SICP JS](https://mitpress.mit.edu/books/structure-and-interpretation-computer-programs-1) and the [ebook version](https://www.amazon.com/Structure-Interpretation-Computer-Programs-Engineering-ebook-dp-B094X8316F/dp/B094X8316F/ref=mt_other?_encoding=UTF8&me=&qid=) will be published in 2022 by The MIT Press under a [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License](cc-by-nc-sa) (CC BY-NC-SA).
+The [print version of SICP JS](https://mitpress.mit.edu/9780262543231/structure-and-interpretation-of-computer-programs/) and the [ebook version](https://www.amazon.com/Structure-Interpretation-Computer-Programs-Engineering-ebook-dp-B094X8316F/dp/B094X8316F/ref=mt_other?_encoding=UTF8&me=&qid=) were published in 2022 by The MIT Press under a [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License](cc-by-nc-sa) (CC BY-NC-SA).
 
 [![CC BY-SA 4.0][cc-by-sa-image]][cc-by-sa]
 
