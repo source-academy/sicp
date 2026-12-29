@@ -79,7 +79,10 @@ function readOurNode(node: any, out: string[], content: Content): void {
     case "SNIPPET":
       // LaTeX markup makes a snippet a syntax template; the latex attribute alone
       // only says how to typeset it
-      if (node.body && !/\$[\\_^]|\\langle/.test(node.body))
+      if (
+        node.body &&
+        !/\$[\\_^]|\\langle/.test(codeTokens(node.body).join(" "))
+      )
         content.programs.push(node.body);
       out.push(" ");
       return;
