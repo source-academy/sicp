@@ -98,6 +98,8 @@ function readOurNode(node: any, out: string[], content: Content): void {
     case "FIGURE":
       if (node.captionBody) content.captions.push(collect(node.captionBody));
       collect(node.child);
+      // a figure that shows a program keeps it apart from its other content
+      collect(node.snippet);
       return;
     case "TITLE":
       out.push(" " + node.body.replace(/^[\d.]+/, "") + " ");
