@@ -313,8 +313,6 @@ const KINDS = {
 } as const;
 type Kind = keyof typeof KINDS;
 
-// Passages count as missing or extra wherever they are; smaller differences are
-// filed under `kind`.
 function compareText(
   where: string,
   ref: string,
@@ -437,8 +435,6 @@ function compareFormulas(ref: string[], ours: string[]): Finding[] {
   ];
 }
 
-// An exercise is paired with the one of the same number, or, if that one is
-// about something else, with the most similar one.
 function compareExercises(
   ref: Map<string, string>,
   ours: Map<string, string>
