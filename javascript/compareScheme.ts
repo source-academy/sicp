@@ -423,7 +423,7 @@ function compareFormulas(ref: string[], ours: string[]): Finding[] {
   const unmatched = (side: string, from: string[], to: string[]) => {
     const keys = new Set(to.map(formulaKey));
     return [...new Set(from)]
-      .filter(f => formulaKey(f).length > 1 && !keys.has(formulaKey(f)))
+      .filter(f => formulaKey(f).length > 0 && !keys.has(formulaKey(f)))
       .map(f => ({
         kind: "formulas" as const,
         line: `only in ${side}: ${code(f.replace(/\s+/g, " ").trim())}`
