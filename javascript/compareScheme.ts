@@ -77,8 +77,9 @@ function readOurNode(node: any, out: string[], content: Content): void {
       }
       return;
     case "SNIPPET":
-      // LaTeX snippets are syntax templates, not code
-      if (!node.latex && node.body && !/\$[\\_^]|\\langle/.test(node.body))
+      // LaTeX markup makes a snippet a syntax template; the latex attribute alone
+      // only says how to typeset it
+      if (node.body && !/\$[\\_^]|\\langle/.test(node.body))
         content.programs.push(node.body);
       out.push(" ");
       return;
