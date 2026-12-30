@@ -17,6 +17,7 @@ const REFERENCE_URL = "https://github.com/sarabander/sicp.git";
 const REFERENCE_COMMIT = "bda03f79d6e2e8899ac2b5ca6a3732210e290a79";
 const OURS = "json_scm";
 const OUT = "compare_scm";
+const INTENDED = "javascript/compareSchemeIntended.json";
 const PASSAGE = 8;
 
 type Content = {
@@ -581,19 +582,49 @@ function sections(): { name: string; ref: string; ours: string[] }[] {
   return [...front, ...numbered];
 }
 
+// A difference that is meant to stay: a line of the report, after its section, or
+// a pair of our wording and the reference's, wherever it occurs.
+type Intended = {
+  reason: string;
+  pairs?: [string, string][];
+  differences?: string[];
+};
+
+function intendedFilter() {
+  const entries: Intended[] = JSON.parse(readFileSync(INTENDED, "utf8"));
+  const pairs = entries.flatMap(entry =>
+    (entry.pairs ?? []).map(([ours, ref]) => ({
+      name: `${ours} | ${ref}`,
+      text: `: ${code(ours || "∅")}, reference ${code(ref || "∅")}, in `
+    }))
+  );
+  const lines = entries.flatMap(entry => entry.differences ?? []);
+  const unused = new Set([...pairs.map(pair => pair.name), ...lines]);
+  const isIntended = (section: string, finding: Finding): boolean => {
+    const line = `${section} ${KINDS[finding.kind]}: ${finding.line}`;
+    if (lines.includes(line)) return unused.delete(line) || true;
+    const pair = pairs.find(p => finding.line.includes(p.text));
+    if (pair) unused.delete(pair.name);
+    return pair !== undefined;
+  };
+  return { isIntended, unused };
+}
+
 function main(): void {
   if (!existsSync(join(OURS, "1.json")))
     throw new Error(`${OURS} is empty: run SICP_EDITION=scm yarn json first`);
   const reference = process.argv[2] ?? fetchReference();
 
+  const { isIntended, unused } = intendedFilter();
+  let intended = 0;
   const results = sections().map(section => {
     const ref = readReference(reference, section.ref);
     if (section.name === "Prefaces")
       ref.text.push(...readReference(reference, "Preface-1e.xhtml").text);
-    return {
-      name: section.name,
-      findings: compare(ref, readOurs(section.ours))
-    };
+    const found = compare(ref, readOurs(section.ours));
+    const open = found.filter(f => !isIntended(section.name, f));
+    intended += found.length - open.length;
+    return { name: section.name, findings: open };
   });
 
   const kinds = Object.keys(KINDS) as Kind[];
@@ -604,6 +635,8 @@ function main(): void {
     "# Scheme edition compared with the reference",
     "",
     `Reference: ${REFERENCE_URL} at ${REFERENCE_COMMIT}. A difference is a question, not a verdict.`,
+    "",
+    `${intended} intended differences are not listed; see ${INTENDED}.`,
     "",
     `| Section | ${kinds.map(k => KINDS[k]).join(" | ")} |`,
     `| --- |${" ---: |".repeat(kinds.length)}`,
@@ -620,12 +653,23 @@ function main(): void {
           ? []
           : ["", `### ${KINDS[kind]}`, "", ...found.map(f => `- ${f.line}`)];
       })
-    ])
+    ]),
+    ...(unused.size === 0
+      ? []
+      : [
+          "",
+          "## Entries that match nothing",
+          "",
+          ...[...unused].map(entry => `- ${entry}`)
+        ])
   ];
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.md"), report.join("\n") + "\n");
 
   for (const kind of kinds) console.log(`${KINDS[kind]}: ${count(all, kind)}`);
+  console.log(`Intended: ${intended}`);
+  if (unused.size > 0)
+    console.log(`Entries of ${INTENDED} that match nothing: ${unused.size}`);
   console.log(`Report: ${join(OUT, "report.md")}`);
 }
 
