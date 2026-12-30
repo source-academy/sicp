@@ -248,8 +248,13 @@ const codeTokens = (code: string): string[] =>
   (
     code
       .replace(/[‘’]/g, "'")
+      // the reference writes "Unknown request: " for "Unknown request -- "
+      .replace(/ *- ?- */g, ": ")
       .match(/"(?:\\.|[^"\\])*"|;[^\n]*|[()']|[^\s()'";]+/g) ?? []
-  ).filter(token => !token.startsWith(";"));
+  )
+    .filter(token => !token.startsWith(";"))
+    // the reference breaks long strings over lines
+    .map(token => (token.startsWith('"') ? token.replace(/\s+/g, " ") : token));
 
 const GREEK =
   "alpha α beta β gamma γ delta δ epsilon ε theta θ lambda λ mu μ pi π rho ρ " +
