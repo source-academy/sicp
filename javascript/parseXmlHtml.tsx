@@ -21,7 +21,7 @@ import {
 import LinksHead from "./html/LinksHead.js";
 import type { WriteBuffer } from "./types.js";
 import { raw } from "hono/html";
-import { getEdition } from "./editions.js";
+import { getEdition, getCompanionLanguage } from "./editions.js";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
 const lang = getEdition().language;
@@ -51,7 +51,7 @@ export const tagsToRemove = new Set([
   "EXCLUDE",
   "HISTORY",
   "ORDER",
-  "SCHEME",
+  getCompanionLanguage().blockTag,
   "SOLUTION",
   "INDEX",
   "CAPTION",
