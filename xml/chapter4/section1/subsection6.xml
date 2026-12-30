@@ -462,7 +462,65 @@ function f(x) {
 	    Which place is better? Why?
 	  </LI>
 	</OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      a. <SCHEMEINLINE>Lookup-variable-value</SCHEMEINLINE> checks the value that it finds:
+      <SNIPPET>
+        <SCHEME>
+(define (lookup-variable-value var env)
+  (define (env-loop env)
+    (define (scan vars vals)
+      (cond ((null? vars)
+             (env-loop (enclosing-environment env)))
+            ((eq? var (car vars))
+             (if (eq? (car vals) '*unassigned*)
+                 (error "Unassigned variable" var)
+                 (car vals)))
+            (else (scan (cdr vars) (cdr vals)))))
+    (if (eq? env the-empty-environment)
+        (error "Unbound variable" var)
+        (let ((frame (first-frame env)))
+          (scan (frame-variables frame)
+                (frame-values frame)))))
+  (env-loop env))
+        </SCHEME>
+      </SNIPPET>
+      b. Each definition is replaced by an assignment at the same place, so that the order of the body is kept:
+      <SNIPPET>
+        <SCHEME>
+(define (scan-out-defines body)
+  (define (definitions exps)
+    (cond ((null? exps) '())
+          ((definition? (car exps))
+           (cons (car exps) (definitions (cdr exps))))
+          (else (definitions (cdr exps)))))
+  (define (define-&gt;set! exp)
+    (if (definition? exp)
+        (list 'set!
+              (definition-variable exp)
+              (definition-value exp))
+        exp))
+  (let ((defines (definitions body)))
+    (if (null? defines)
+        body
+        (list (cons 'let
+                    (cons (map (lambda (exp)
+                                 (list (definition-variable exp)
+                                       ''*unassigned*))
+                               defines)
+                          (map define-&gt;set! body)))))))
+        </SCHEME>
+      </SNIPPET>
+      c. It is better to install it in <SCHEMEINLINE>make-procedure</SCHEMEINLINE>, which transforms the body once for each procedure object. <SCHEMEINLINE>Procedure-body</SCHEMEINLINE> is called for every application, so the body would be transformed again each time.
+      <SNIPPET>
+        <SCHEME>
+(define (make-procedure parameters body env)
+  (list 'procedure parameters (scan-out-defines body) env))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
 	Draw diagrams of the environment in effect when evaluating the
@@ -474,7 +532,35 @@ function f(x) {
 	difference in the behavior of a correct program.  Design a way to make
 	the interpreter implement the <QUOTE>simultaneous</QUOTE> scope rule for
 	internal definitions without constructing the extra frame.
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      With sequential definitions, <EM>e3</EM> is evaluated in an environment whose first frame binds the parameters as well as <SCHEMEINLINE>u</SCHEMEINLINE> and <SCHEMEINLINE>v</SCHEMEINLINE>. In the transformed procedure, the first frame binds only <SCHEMEINLINE>u</SCHEMEINLINE> and <SCHEMEINLINE>v</SCHEMEINLINE>, and its enclosing frame binds the parameters. The extra frame is there because <SCHEMEINLINE>let</SCHEMEINLINE> is an application of a <SCHEMEINLINE>lambda</SCHEMEINLINE> expression.<P/>
+The difference cannot be observed in a correct program: a variable that is not found in the first frame is looked up in the next one, so every variable has the same value in both structures.<P/>
+To get simultaneous scope without the extra frame, first define all the names in the body with the value <SCHEMEINLINE>*unassigned*</SCHEMEINLINE>, and then assign the values where the definitions were:
+      <SNIPPET>
+        <SCHEME>
+(define (scan-out-defines body)
+  (define (declarations exps)
+    (cond ((null? exps) '())
+          ((definition? (car exps))
+           (cons (list 'define
+                       (definition-variable (car exps))
+                       ''*unassigned*)
+                 (declarations (cdr exps))))
+          (else (declarations (cdr exps)))))
+  (define (define-&gt;set! exp)
+    (if (definition? exp)
+        (list 'set!
+              (definition-variable exp)
+              (definition-value exp))
+        exp))
+  (append (declarations body) (map define-&gt;set! body)))
+        </SCHEME>
+      </SNIPPET>
+      This transformation produces definitions, so it must be applied only once, in <SCHEMEINLINE>make-procedure</SCHEMEINLINE>.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
       </SCHEME>
     </SPLIT>
   <SPLIT>
@@ -512,7 +598,34 @@ function f(x) {
 	Will this procedure work if internal definitions are scanned out as
 	shown in this exercise? What if they are scanned out as shown in the
 	text?  Explain.
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      With the transformation shown in the text, the procedure works. The value of <SCHEMEINLINE>y</SCHEMEINLINE> is assigned before <SCHEMEINLINE>(stream-map f y)</SCHEMEINLINE> is evaluated, and the delayed <SCHEMEINLINE>dy</SCHEMEINLINE> is not needed before it is assigned:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(let ((y '*unassigned*)
+      (dy '*unassigned*))
+  (set! y (integral (delay dy) y0 dt))
+  (set! dy (stream-map f y))
+  y)
+        </SCHEME>
+      </SNIPPET>
+      With the transformation of this exercise, it fails:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(let ((y '*unassigned*)
+      (dy '*unassigned*))
+  (let ((a (integral (delay dy) y0 dt))
+        (b (stream-map f y)))
+    (set! y a)
+    (set! dy b))
+  y)
+        </SCHEME>
+      </SNIPPET>
+      <SCHEMEINLINE>Stream-map</SCHEMEINLINE> needs the first element of its argument immediately, and <SCHEMEINLINE>y</SCHEMEINLINE> is still unassigned when <SCHEMEINLINE>b</SCHEMEINLINE> is computed.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
     <JAVASCRIPT>
       <SUBHEADING>
@@ -614,7 +727,13 @@ function add_binding_to_frame(symbol, value, frame) {
 	difficult cases of simultaneous definitions (Alyssa<APOS/>s notion) than
 	to produce an incorrect answer (as Ben would have it).</FOOTNOTE>
 	<LABEL NAME="ex:simultaneous-def_scheme"/>
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      We support Alyssa's view. Ben's rule is the natural one for sequential execution, but it ignores the scope: in the body of <SCHEMEINLINE>f</SCHEMEINLINE>, the name <SCHEMEINLINE>a</SCHEMEINLINE> would refer to the outer variable in one line and to the inner one in a later line. Such programs are a source of errors that are hard to find. Alyssa's rule is easy to understand and to implement: within a scope, a name always refers to the same variable, and the code is executed in order. It reports an error for the program of this exercise, which makes the programmer write a better one.<P/>
+To behave as Eva prefers, the interpreter would have to analyze which definitions use which names, and reorder the definitions so that each name is defined before its value is needed, here <SCHEMEINLINE>a</SCHEMEINLINE> before <SCHEMEINLINE>b</SCHEMEINLINE>. This is possible as long as the definitions do not depend on each other in a cycle, but which names the evaluation of an expression will use cannot be decided in general.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
       </SCHEME>
     </SPLIT>
   <SPLIT>
@@ -705,7 +824,29 @@ function add_binding_to_frame(symbol, value, frame) {
 	    <SCHEMEINLINE>f</SCHEMEINLINE>.
 	  </LI>
 	</OL>
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      a. We add the clause <SCHEMEINLINE>((letrec? exp) (eval (letrec->let exp) env))</SCHEMEINLINE> to <SCHEMEINLINE>eval</SCHEMEINLINE>, and define:
+      <SNIPPET>
+        <SCHEME>
+(define (letrec? exp) (tagged-list? exp 'letrec))
+
+(define (letrec-&gt;let exp)
+  (let ((bindings (cadr exp))
+        (body (cddr exp)))
+    (cons 'let
+          (cons (map (lambda (b) (list (car b) ''*unassigned*))
+                     bindings)
+                (append (map (lambda (b)
+                               (list 'set! (car b) (cadr b)))
+                             bindings)
+                        body)))))
+        </SCHEME>
+      </SNIPPET>
+      b. In both cases, the body of <SCHEMEINLINE>f</SCHEMEINLINE> is evaluated in a frame E2 that binds <SCHEMEINLINE>even?</SCHEMEINLINE> and <SCHEMEINLINE>odd?</SCHEMEINLINE>, whose enclosing frame E1 binds <SCHEMEINLINE>x</SCHEMEINLINE> to 5. With <SCHEMEINLINE>letrec</SCHEMEINLINE>, the <SCHEMEINLINE>lambda</SCHEMEINLINE> expressions are evaluated inside E2, so the two procedure objects have E2 as their environment and can find each other. With <SCHEMEINLINE>let</SCHEMEINLINE>, they are evaluated in E1, so their environment is E1, where neither name is bound: the call of <SCHEMEINLINE>odd?</SCHEMEINLINE> in the body of <SCHEMEINLINE>even?</SCHEMEINLINE> does not refer to the procedure defined next to it. (In a Scheme system it finds the primitive procedure <SCHEMEINLINE>odd?</SCHEMEINLINE>, which hides the problem. With other names, the error appears.)
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
     <JAVASCRIPT>
       <TEXT>
@@ -875,7 +1016,37 @@ f(10);
 	    </SNIPPET>
 	  </LI>
 	</OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      a. The expression works because the factorial procedure receives itself as an argument, and can therefore call itself without having a name. The same for the Fibonacci numbers:
+      <SNIPPET>
+        <SCHEME>
+((lambda (n)
+   ((lambda (fib)
+      (fib fib n))
+    (lambda (fb k)
+      (cond ((= k 0) 0)
+            ((= k 1) 1)
+            (else (+ (fb fb (- k 1))
+                     (fb fb (- k 2))))))))
+ 10)
+        </SCHEME>
+      </SNIPPET>
+      b. Both procedures receive both procedures, and pass them on:
+      <SNIPPET>
+        <SCHEME>
+(define (f x)
+  ((lambda (even? odd?)
+     (even? even? odd? x))
+   (lambda (ev? od? n)
+     (if (= n 0) true (od? ev? od? (- n 1))))
+   (lambda (ev? od? n)
+     (if (= n 0) false (ev? ev? od? (- n 1))))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
   </SPLIT>
 

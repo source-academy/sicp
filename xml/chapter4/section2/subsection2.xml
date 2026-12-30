@@ -1102,7 +1102,13 @@ L-evaluate value:
 <METAPHRASE>response</METAPHRASE>
     </JAVASCRIPT_OUTPUT>
   </SNIPPET>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      The responses are 1, 10 and 2.<P/>
+When <SCHEMEINLINE>w</SCHEMEINLINE> is defined, the evaluator applies the outer <SCHEMEINLINE>id</SCHEMEINLINE>, which increments <SCHEMEINLINE>count</SCHEMEINLINE>. Its argument <SCHEMEINLINE>(id 10)</SCHEMEINLINE> is delayed, so <SCHEMEINLINE>w</SCHEMEINLINE> is bound to a thunk and <SCHEMEINLINE>count</SCHEMEINLINE> is 1. Asking for <SCHEMEINLINE>w</SCHEMEINLINE> forces the thunk, which applies the inner <SCHEMEINLINE>id</SCHEMEINLINE> and yields 10. <SCHEMEINLINE>Count</SCHEMEINLINE> is then 2.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     <SPLITINLINE>
@@ -1145,7 +1151,19 @@ L-evaluate value:
     </SPLITINLINE>
     Give an example that demonstrates the need for this forcing.
     <LABEL NAME="ex:force-operator"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The operator must be forced when it is the value of a parameter, because it is then a thunk:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (g op) (op 1 2))
+(g +)
+        </SCHEME>
+      </SNIPPET>
+      While <SCHEMEINLINE>g</SCHEMEINLINE> is applied, <SCHEMEINLINE>op</SCHEMEINLINE> is bound to a thunk for <SCHEMEINLINE>+</SCHEMEINLINE>. If <SCHEMEINLINE>eval</SCHEMEINLINE> passed the value of the operator to <SCHEMEINLINE>apply</SCHEMEINLINE> without forcing it, <SCHEMEINLINE>apply</SCHEMEINLINE> would receive the thunk and signal an unknown procedure type.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Exhibit a program that you would expect to run much more slowly without
@@ -1229,7 +1247,24 @@ L-evaluate value:
     </SNIPPET>
     Give the responses both when the evaluator memoizes and when it does not.
     <LABEL NAME="ex:memoize-or-not"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      A program in which an argument is used many times runs much more slowly without memoization, if the argument is expensive to compute:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (power x n)
+  (if (= n 1)
+      x
+      (* x (power x (- n 1)))))
+
+(power (power 1 100) 1000)
+        </SCHEME>
+      </SNIPPET>
+      Without memoization, <SCHEMEINLINE>(power 1 100)</SCHEMEINLINE> is computed again each time <SCHEMEINLINE>x</SCHEMEINLINE> is used.<P/>
+In the interaction, the value of <SCHEMEINLINE>(square (id 10))</SCHEMEINLINE> is 100 in both cases. The value of <SCHEMEINLINE>count</SCHEMEINLINE> is 1 with memoization and 2 without, because <SCHEMEINLINE>square</SCHEMEINLINE> uses its parameter twice.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     <LABEL NAME="ex:force-sequence"/>
@@ -1506,7 +1541,15 @@ function f2(x) {
 	approach?
       </LI>
     </OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      a. In the body of <SCHEMEINLINE>for-each</SCHEMEINLINE>, the expression <SCHEMEINLINE>(proc (car items))</SCHEMEINLINE> is an application. Evaluating it forces the operator <SCHEMEINLINE>proc</SCHEMEINLINE> and evaluates the body of the <SCHEMEINLINE>lambda</SCHEMEINLINE> expression, in which the primitives <SCHEMEINLINE>newline</SCHEMEINLINE> and <SCHEMEINLINE>display</SCHEMEINLINE> force their arguments. So the side effects take place.<P/>
+b. With the original <SCHEMEINLINE>eval-sequence</SCHEMEINLINE>, <SCHEMEINLINE>(p1 1)</SCHEMEINLINE> is <SCHEMEINLINE>(1 2)</SCHEMEINLINE> and <SCHEMEINLINE>(p2 1)</SCHEMEINLINE> is 1. With Cy's version, both are <SCHEMEINLINE>(1 2)</SCHEMEINLINE>. In <SCHEMEINLINE>p2</SCHEMEINLINE>, the assignment is the delayed argument <SCHEMEINLINE>e</SCHEMEINLINE>. Evaluating the variable <SCHEMEINLINE>e</SCHEMEINLINE> only yields the thunk, so the assignment does not happen unless the thunk is forced.<P/>
+c. The expressions in the sequence in part a are applications, whose evaluation has its effect whether or not the value is forced afterwards. Forcing a value that is not a thunk returns it unchanged.<P/>
+d. We prefer the approach in the text. Cy's change forces expressions that may not need to be evaluated, and gives up some of the laziness for the sake of programs like <SCHEMEINLINE>p2</SCHEMEINLINE>, which are hard to understand anyway: passing an expression with a side effect as an argument is not a good idea.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <DO_BREAK_PAGE/>
   <EXERCISE>
@@ -1604,7 +1647,62 @@ function f(a, b, c, d) {
     delayed, and to force or delay arguments accordingly, and you must arrange
     for forcing to memoize or not, as appropriate.
     <LABEL NAME="ex:user-controlled-strictness"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SCHEMEINLINE>Apply</SCHEMEINLINE> receives the operand expressions, and decides for each parameter whether to evaluate or to delay the operand. The annotations are removed from the parameters before the environment is extended. We restore <SCHEMEINLINE>eval-if</SCHEMEINLINE> and use two kinds of thunks:
+      <SNIPPET>
+        <SCHEME>
+(define (apply procedure arguments env)
+  (cond ((primitive-procedure? procedure)
+         (apply-primitive-procedure
+          procedure
+          (list-of-arg-values arguments env)))
+        ((compound-procedure? procedure)
+         (let ((parameters (procedure-parameters procedure)))
+           (eval-sequence
+            (procedure-body procedure)
+            (extend-environment
+             (map parameter-name parameters)
+             (list-of-delayed-args parameters arguments env)
+             (procedure-environment procedure)))))
+        (else
+         (error "Unknown procedure type - - APPLY" procedure))))
+
+(define (parameter-name p)
+  (if (pair? p) (car p) p))
+
+(define (list-of-delayed-args parameters exps env)
+  (if (no-operands? exps)
+      '()
+      (cons (delay-it (car parameters) (first-operand exps) env)
+            (list-of-delayed-args (cdr parameters)
+                                  (rest-operands exps)
+                                  env))))
+
+(define (delay-it parameter exp env)
+  (cond ((not (pair? parameter)) (actual-value exp env))
+        ((eq? (cadr parameter) 'lazy) (list 'thunk exp env))
+        ((eq? (cadr parameter) 'lazy-memo) (list 'thunk-memo exp env))
+        (else (error "Unknown declaration - - DELAY-IT" parameter))))
+
+(define (force-it obj)
+  (cond ((thunk? obj)
+         (actual-value (thunk-exp obj) (thunk-env obj)))
+        ((tagged-list? obj 'thunk-memo)
+         (let ((result (actual-value (thunk-exp obj)
+                                     (thunk-env obj))))
+           (set-car! obj 'evaluated-thunk)
+           (set-car! (cdr obj) result)
+           (set-cdr! (cdr obj) '())
+           result))
+        ((evaluated-thunk? obj) (thunk-value obj))
+        (else obj)))
+        </SCHEME>
+      </SNIPPET>
+      The syntax of <SCHEMEINLINE>define</SCHEMEINLINE> and <SCHEMEINLINE>lambda</SCHEMEINLINE> needs no change, since a parameter such as <SCHEMEINLINE>(b lazy)</SCHEMEINLINE> is simply an element of the list of parameters.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>lazy evaluator<CLOSE/></INDEX>
 

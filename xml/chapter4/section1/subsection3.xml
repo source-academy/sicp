@@ -893,7 +893,49 @@ evaluate(my_block, the_global_environment);
     Instead of representing a frame as a pair of lists, we can represent a frame
     as a list of bindings, where each binding is a symbol-value pair. Rewrite the
     environment operations to use this alternative representation.            
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A frame needs an identity of its own, so that a binding can be added to an empty frame. We give it a tag, followed by the list of bindings:
+      <SNIPPET>
+        <SCHEME>
+(define (make-frame variables values)
+  (cons 'frame (map cons variables values)))
+(define (frame-bindings frame) (cdr frame))
+
+(define (add-binding-to-frame! var val frame)
+  (set-cdr! frame (cons (cons var val) (frame-bindings frame))))
+
+(define (find-binding var bindings)
+  (cond ((null? bindings) false)
+        ((eq? var (car (car bindings))) (car bindings))
+        (else (find-binding var (cdr bindings)))))
+
+(define (find-in-env var env message)
+  (if (eq? env the-empty-environment)
+      (error message var)
+      (let ((binding
+             (find-binding var (frame-bindings (first-frame env)))))
+        (if binding
+            binding
+            (find-in-env var (enclosing-environment env) message)))))
+
+(define (lookup-variable-value var env)
+  (cdr (find-in-env var env "Unbound variable")))
+
+(define (set-variable-value! var val env)
+  (set-cdr! (find-in-env var env "Unbound variable - - SET!") val))
+
+(define (define-variable! var val env)
+  (let ((frame (first-frame env)))
+    (let ((binding (find-binding var (frame-bindings frame))))
+      (if binding
+          (set-cdr! binding val)
+          (add-binding-to-frame! var val frame)))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     The
@@ -929,7 +971,50 @@ evaluate(my_block, the_global_environment);
       </JAVASCRIPT>
     </SPLITINLINE>
     <LABEL NAME="ex:4_10"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The common pattern is the search of a frame, with one action for a variable that is found and another for one that is not:
+      <SNIPPET>
+        <SCHEME>
+(define (scan-frame frame var found not-found)
+  (define (scan vars vals)
+    (cond ((null? vars) (not-found))
+          ((eq? var (car vars)) (found vals))
+          (else (scan (cdr vars) (cdr vals)))))
+  (scan (frame-variables frame) (frame-values frame)))
+
+(define (scan-env var env found message)
+  (if (eq? env the-empty-environment)
+      (error message var)
+      (scan-frame (first-frame env)
+                  var
+                  found
+                  (lambda ()
+                    (scan-env var
+                              (enclosing-environment env)
+                              found
+                              message)))))
+
+(define (lookup-variable-value var env)
+  (scan-env var env car "Unbound variable"))
+
+(define (set-variable-value! var val env)
+  (scan-env var
+            env
+            (lambda (vals) (set-car! vals val))
+            "Unbound variable - - SET!"))
+
+(define (define-variable! var val env)
+  (let ((frame (first-frame env)))
+    (scan-frame frame
+                var
+                (lambda (vals) (set-car! vals val))
+                (lambda () (add-binding-to-frame! var val frame)))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
   
   <EXERCISE>
     <LABEL NAME="ex:mutable"/>
@@ -1006,7 +1091,36 @@ evaluate(my_block, the_global_environment);
 	</UL>
       </JAVASCRIPT>
     </SPLIT>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We let <SCHEMEINLINE>make-unbound!</SCHEMEINLINE> undo what <SCHEMEINLINE>define</SCHEMEINLINE> does: it removes a binding from the first frame only, and signals an error if there is none. A procedure can then not remove a binding that code outside of it relies on. We add the clause <SCHEMEINLINE>((unbind? exp) (eval-unbind exp env))</SCHEMEINLINE> to <SCHEMEINLINE>eval</SCHEMEINLINE>, and define:
+      <SNIPPET>
+        <SCHEME>
+(define (unbind? exp) (tagged-list? exp 'make-unbound!))
+
+(define (eval-unbind exp env)
+  (make-unbound! (cadr exp) env)
+  'ok)
+
+(define (make-unbound! var env)
+  (let ((frame (first-frame env)))
+    (define (scan previous-vars previous-vals vars vals)
+      (cond ((null? vars)
+             (error "Unbound variable - - MAKE-UNBOUND!" var))
+            ((not (eq? var (car vars)))
+             (scan vars vals (cdr vars) (cdr vals)))
+            ((null? previous-vars)
+             (set-car! frame (cdr vars))
+             (set-cdr! frame (cdr vals)))
+            (else
+             (set-cdr! previous-vars (cdr vars))
+             (set-cdr! previous-vals (cdr vals)))))
+    (scan '() '() (frame-variables frame) (frame-values frame))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     <LABEL NAME="ex:access_unassigned"/>    
