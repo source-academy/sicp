@@ -2,7 +2,7 @@ import path from "path";
 import fs from "fs";
 
 import { processSnippetJs } from "./processingFunctions/index.js";
-import { getEdition } from "./editions.js";
+import { getEdition, getCompanionLanguage } from "./editions.js";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
 const lang = getEdition().language;
@@ -18,7 +18,7 @@ const tagsToRemove = new Set([
   "EXCLUDE",
   "HISTORY",
   "ORDER",
-  "SCHEME",
+  getCompanionLanguage().blockTag,
   "INDEX",
   "LABEL",
   "NAME"
