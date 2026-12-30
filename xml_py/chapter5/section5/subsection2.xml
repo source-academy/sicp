@@ -111,13 +111,14 @@
       </SCHEME>
       <PYTHON>
 def compile_linkage(linkage):
-    return (make_instruction_sequence(llist('continue'), None,
-                                      llist(go_to(reg('continue'))))
-            if linkage == 'return'
-            else make_instruction_sequence(None, None, None)
-            if linkage == 'next'
-            else make_instruction_sequence(None, None,
-                                           llist(go_to(label(linkage)))))
+    if linkage == 'return':
+        return make_instruction_sequence(llist('continue'), None,
+                                         llist(go_to(reg('continue'))))
+    elif linkage == 'next':
+        return make_instruction_sequence(None, None, None)
+    else:
+        return make_instruction_sequence(None, None,
+                                         llist(go_to(label(linkage))))
 </PYTHON>
     </SNIPPET>
     The linkage code is appended to an instruction sequence by
@@ -754,15 +755,16 @@ linkage, which can result from a compilation by
     </SCHEME>
     <PYTHON>
 def compile_sequence(seq, target, linkage):
-    return (compile_literal(make_literal(None), target, linkage)
-            if is_empty_sequence(seq)
-            else compile(first_statement(seq), target, linkage)
-            if (is_last_statement(seq)
-                or is_return_statement(first_statement(seq)))
-            else preserving(llist('env', 'continue'),
-                     compile(first_statement(seq), target, 'next'),
-                     compile_sequence(rest_statements(seq),
-                                      target, linkage)))
+    if is_empty_sequence(seq):
+        return compile_literal(make_literal(None), target, linkage)
+    elif (is_last_statement(seq)
+          or is_return_statement(first_statement(seq))):
+        return compile(first_statement(seq), target, linkage)
+    else:
+        return preserving(llist('env', 'continue'),
+                   compile(first_statement(seq), target, 'next'),
+                   compile_sequence(rest_statements(seq),
+                                    target, linkage))
 </PYTHON>
   </SNIPPET>
   <SPLIT>
@@ -1137,11 +1139,12 @@ def compile_function_body(parameters, locals, globals,
     symbols = append(parameters, append(locals, globals))
     markers = append(map(lambda symbol: '*unassigned*', locals),
                      map(lambda symbol: '*global*', globals))
-    add_markers = (None
-                   if is_none(markers)
-                   else llist(assign('argl',
-                                     llist(op('append'), reg('argl'),
-                                           constant(markers)))))
+    if is_none(markers):
+        add_markers = None
+    else:
+        add_markers = llist(assign('argl',
+                                   llist(op('append'), reg('argl'),
+                                         constant(markers))))
     return append_instruction_sequences(
         make_instruction_sequence(llist('env', 'fun', 'argl'),
                                   llist('env', 'argl'),
