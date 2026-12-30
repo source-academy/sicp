@@ -76,16 +76,21 @@ function readOurNode(node: any, out: string[], content: Content): void {
         addFormula(node.body, out, content);
       }
       return;
-    case "SNIPPET":
+    case "SNIPPET": {
+      // an ellipsis stands for omitted code and leaves the rest a program
+      const program = node.body
+        ?.replace(/\$\\vdots\$/g, "⋮")
+        .replace(/\$\\[lc]?dots\$/g, "…");
       // LaTeX markup makes a snippet a syntax template; the latex attribute alone
       // only says how to typeset it
       if (
-        node.body &&
-        !/\$[\\_^]|\\langle/.test(codeTokens(node.body).join(" "))
+        program &&
+        !/\$[a-z\\_^]|\\langle/i.test(codeTokens(program).join(" "))
       )
-        content.programs.push(node.body);
+        content.programs.push(program);
       out.push(" ");
       return;
+    }
     case "EXERCISE":
       content.exercises.set(
         node.title.replace(/^\D+/, ""),
@@ -388,37 +393,58 @@ function compareUnordered(
   return findings;
 }
 
-function forms(program: string): string[] {
-  const result: string[] = [];
+// The labels of a register-machine listing are its top-level symbols. Elsewhere a
+// lone atom is mostly a printed result, so it is left out.
+function topLevel(program: string): { forms: string[]; labels: string[] } {
+  const forms: string[] = [];
+  const atoms: string[] = [];
   let current: string[] = [];
   let depth = 0;
+  const end = () => {
+    if (current.includes("(")) forms.push(current.join(" "));
+    else if (current.length === 1 && /^[a-z]/i.test(current[0]!))
+      atoms.push(current[0]!);
+    current = [];
+    depth = 0;
+  };
   for (const token of codeTokens(program)) {
     current.push(token);
     if (token === "(") depth++;
     else if (token === ")") depth--;
-    if (depth <= 0 && token !== "'") {
-      // lone atoms are mostly printed results
-      if (current.includes("(")) result.push(current.join(" "));
-      current = [];
-      depth = 0;
-    }
+    if (depth <= 0 && token !== "'") end();
   }
-  if (current.includes("(")) result.push(current.join(" "));
-  return result;
+  end();
+  const listing = forms.some(form =>
+    /^\( (assign|test|branch|goto|save|restore|perform) /.test(form)
+  );
+  return { forms, labels: listing ? atoms : [] };
 }
 
 // Expressions are matched one by one, because the editions group them into
-// programs differently.
+// programs differently. A label is matched only against a label, not against the
+// instructions that jump to it.
 function comparePrograms(ref: Content, ours: Content): Finding[] {
   const unmatched = (side: string, from: string[], to: string[]) => {
     const all =
       " " + to.flatMap(program => codeTokens(program)).join(" ") + " ";
-    return [...new Set(from.flatMap(program => forms(program)))]
-      .filter(form => !all.includes(" " + form + " "))
-      .map(form => ({
-        kind: "programs" as const,
-        line: `only in ${side}: ${code(shorten(form.split(" "), 60))}`
-      }));
+    const finding = (line: string) => ({
+      kind: "programs" as const,
+      line: `only in ${side}: ${line}`
+    });
+    const toLabels = to.flatMap(program => topLevel(program).labels);
+    const labels = from
+      .flatMap(program => topLevel(program).labels)
+      .filter(label => {
+        const i = toLabels.indexOf(label);
+        if (i >= 0) toLabels.splice(i, 1);
+        return i < 0;
+      });
+    return [
+      ...[...new Set(from.flatMap(program => topLevel(program).forms))]
+        .filter(form => !all.includes(" " + form + " "))
+        .map(form => finding(code(shorten(form.split(" "), 60)))),
+      ...labels.map(label => finding(`label ${code(label)}`))
+    ];
   };
   return [
     ...unmatched("ours", ours.programs, [...ref.programs, ...ref.examples]),
