@@ -49,16 +49,22 @@ def mask_comments(text):
     return re.sub(r"<!--.*?-->", lambda m: " " * len(m[0]), text, flags=re.S)
 
 
+def in_javascript(text, position):
+    """Whether the position is in a part that only SICP JS has."""
+    before = text[:position]
+    return before.count("<JAVASCRIPT>") > before.count("</JAVASCRIPT>")
+
+
 def find_exercises(chapter):
     """(file, start, end) of each exercise, in the order of their numbers."""
     files = (ROOT / "xml" / f"chapter{chapter}").glob("section*/subsection*.xml")
-    return [
-        (path, match.start(), match.end())
-        for path in sorted(files, key=natural)
-        for match in re.finditer(
-            r"<EXERCISE\b.*?</EXERCISE>", mask_comments(path.read_text()), re.S
-        )
-    ]
+    found = []
+    for path in sorted(files, key=natural):
+        text = mask_comments(path.read_text())
+        for match in re.finditer(r"<EXERCISE\b.*?</EXERCISE>", text, re.S):
+            if not in_javascript(text, match.start()):
+                found.append((path, match.start(), match.end()))
+    return found
 
 
 def extract_code(source):
