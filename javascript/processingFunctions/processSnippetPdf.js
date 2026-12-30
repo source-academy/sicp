@@ -83,6 +83,11 @@ function nextNodeIsVisibleSnippet(n) {
   }
 }
 
+// Allows a page break before a Python `def`, which has no closing brace to match.
+// A header, decorator or comment stays with the line that follows it.
+const PYTHON_DEF_BREAK =
+  /(?<=(?:^|\n)[ \t]*[^ \t\n#@][^\n]*(?<!:))\n(?=[ \t]*def )/g;
+
 export const processSnippetPdf = (node, writeTo) => {
   const LatexString = node.getAttribute("LATEX") === "yes" ? "Latex" : "";
   const isSmall = node.getAttribute("SMALL") === "yes";
@@ -262,6 +267,7 @@ export const processSnippetPdf = (node, writeTo) => {
         codeArr
           .join("")
           .replace(/\n}\nfunction/g, "\n}\n" + separator + "function")
+          .replace(PYTHON_DEF_BREAK, "\n" + separator)
           .replace(/\n@xxx\s*\n/g, separator)
           .replace(/\n@yyy\n/g, separator2) // smallskip should allow page breaks
           .trim()
@@ -400,6 +406,7 @@ export const processSnippetPdf = (node, writeTo) => {
         lines
           .join("\n")
           .replace(/\n}\nfunction/g, "\n}\n" + separator + "function")
+          .replace(PYTHON_DEF_BREAK, "\n" + separator)
           .replace(/\n@yyy\n/g, separator2)
           .replace(/\n@xxx\s*\n/g, separator)
           .trim()
