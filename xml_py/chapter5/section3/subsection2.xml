@@ -842,11 +842,16 @@ def make_broken_heart_ptr():
     return pair(BROKEN_HEART_TYPE, None)
 
 def get_elem_type(elem):
-    return (BOOL_TYPE if is_boolean(elem)
-            else NUMBER_TYPE if is_number(elem)
-            else STRING_TYPE if is_string(elem)
-            else NULL_TYPE if is_none(elem)
-            else error(elem, 'invalid typed elem'))
+    if is_boolean(elem):
+        return BOOL_TYPE
+    elif is_number(elem):
+        return NUMBER_TYPE
+    elif is_string(elem):
+        return STRING_TYPE
+    elif is_none(elem):
+        return NULL_TYPE
+    else:
+        return error(elem, 'invalid typed elem')
 
 def wrap_ptr(elem):
     return pair(get_elem_type(elem), elem)
@@ -977,11 +982,16 @@ def make_stack():
         stack = None
         return 'done'
     def dispatch(message):
-        return (push if message == 'push'
-                else pop() if message == 'pop'
-                else initialize() if message == 'initialize'
-                else stack if message == 'stack'
-                else error('unknown request -- stack', message))
+        if message == 'push':
+            return push
+        elif message == 'pop':
+            return pop()
+        elif message == 'initialize':
+            return initialize()
+        elif message == 'stack':
+            return stack
+        else:
+            return error('unknown request -- stack', message)
     return dispatch
 
 def make_new_machine():
@@ -1071,9 +1081,10 @@ def make_new_machine():
             while not is_none(register_llist):
                 content = head(tail(head(register_llist)))('get')
                 index = unwrap_ptr(free('get'))
-                the_heads('get')[index] = (make_null_ptr()
-                                           if content == '*unassigned*'
-                                           else content)
+                if content == '*unassigned*':
+                    the_heads('get')[index] = make_null_ptr()
+                else:
+                    the_heads('get')[index] = content
                 free('set')(make_ptr_ptr(index + 1))
                 the_tails('get')[index] = free('get')
                 register_llist = tail(register_llist)
@@ -1110,8 +1121,10 @@ def make_new_machine():
         return 'register allocated'
     def lookup_register(name):
         val = assoc(name, register_table)
-        return (error('unknown register', name) if is_none(val)
-                else head(tail(val)))
+        if is_none(val):
+            return error('unknown register', name)
+        else:
+            return head(tail(val))
     def execute():
         insts = get_contents(pc)
         if is_none(insts):
@@ -1127,15 +1140,22 @@ def make_new_machine():
         nonlocal the_ops
         the_ops = append(the_ops, ops)
     def dispatch(message):
-        return (start if message == 'start'
-                else install_instruction_sequence
-                if message == 'install_instruction_sequence'
-                else allocate_register if message == 'allocate_register'
-                else lookup_register if message == 'get_register'
-                else install_operations if message == 'install_operations'
-                else stack if message == 'stack'
-                else the_ops if message == 'operations'
-                else error('unknown request -- machine', message))
+        if message == 'start':
+            return start
+        elif message == 'install_instruction_sequence':
+            return install_instruction_sequence
+        elif message == 'allocate_register':
+            return allocate_register
+        elif message == 'get_register':
+            return lookup_register
+        elif message == 'install_operations':
+            return install_operations
+        elif message == 'stack':
+            return stack
+        elif message == 'operations':
+            return the_ops
+        else:
+            return error('unknown request -- machine', message)
     return dispatch
 
 def make_machine(register_names, ops, controller):
@@ -1170,12 +1190,15 @@ def assemble(controller, machine):
 def extract_labels(text, receive):
     def helper(insts, labels):
         next_inst = head(text)
-        return (receive(insts,
-                        pair(make_label_entry(next_inst, insts), labels))
-                if is_string(next_inst)
-                else receive(pair(make_inst(next_inst), insts), labels))
-    return (receive(None, None) if is_none(text)
-            else extract_labels(tail(text), helper))
+        if is_string(next_inst):
+            return receive(insts,
+                           pair(make_label_entry(next_inst, insts), labels))
+        else:
+            return receive(pair(make_inst(next_inst), insts), labels)
+    if is_none(text):
+        return receive(None, None)
+    else:
+        return extract_labels(tail(text), helper)
 
 def update_insts(insts, labels, machine):
     pc = get_register(machine, 'pc')
@@ -1206,8 +1229,10 @@ def make_label_entry(label_name, insts):
 
 def lookup_label(labels, label_name):
     val = assoc(label_name, labels)
-    return (error('undefined label -- assemble', label_name) if is_none(val)
-            else tail(val))
+    if is_none(val):
+        return error('undefined label -- assemble', label_name)
+    else:
+        return tail(val)
 
 def make_execution_function(inst, labels, machine, pc, flag, stack, ops):
     x = head(inst)
@@ -1215,26 +1240,33 @@ def make_execution_function(inst, labels, machine, pc, flag, stack, ops):
         print(get_register_contents(machine, 'the_heads'))
         print(get_register_contents(machine, 'the_tails'))
         advance_pc(pc)
-    return (make_assign_ef(inst, machine, labels, ops, pc) if x == 'assign'
-            else make_test_ef(inst, machine, labels, ops, flag, pc)
-            if x == 'test'
-            else make_branch_ef(inst, machine, labels, flag, pc)
-            if x == 'branch'
-            else make_go_to_ef(inst, machine, labels, pc) if x == 'go_to'
-            else make_save_ef(inst, machine, stack, pc) if x == 'save'
-            else make_restore_ef(inst, machine, stack, pc) if x == 'restore'
-            else make_perform_ef(inst, machine, labels, ops, pc)
-            if x == 'perform'
-            # to allow printing the memory vectors
-            else dump_memory_fun if x == 'dump_memory'
-            else error('unknown instruction type -- assemble', inst))
+    if x == 'assign':
+        return make_assign_ef(inst, machine, labels, ops, pc)
+    elif x == 'test':
+        return make_test_ef(inst, machine, labels, ops, flag, pc)
+    elif x == 'branch':
+        return make_branch_ef(inst, machine, labels, flag, pc)
+    elif x == 'go_to':
+        return make_go_to_ef(inst, machine, labels, pc)
+    elif x == 'save':
+        return make_save_ef(inst, machine, stack, pc)
+    elif x == 'restore':
+        return make_restore_ef(inst, machine, stack, pc)
+    elif x == 'perform':
+        return make_perform_ef(inst, machine, labels, ops, pc)
+    # to allow printing the memory vectors
+    elif x == 'dump_memory':
+        return dump_memory_fun
+    else:
+        return error('unknown instruction type -- assemble', inst)
 
 def make_assign_ef(inst, machine, labels, operations, pc):
     target = get_register(machine, assign_reg_name(inst))
     value_exp = assign_value_exp(inst)
-    value_fun = (make_operation_exp_ef(value_exp, machine, labels, operations)
-                 if is_operation_exp(value_exp)
-                 else make_primitive_exp_ef(value_exp, machine, labels))
+    if is_operation_exp(value_exp):
+        value_fun = make_operation_exp_ef(value_exp, machine, labels, operations)
+    else:
+        value_fun = make_primitive_exp_ef(value_exp, machine, labels)
     def perform_assign():
         set_contents(target, value_fun())
         advance_pc(pc)
@@ -1359,8 +1391,10 @@ def op_exp_op(operation_exp):
 
 def lookup_prim(symbol, operations):
     val = assoc(symbol, operations)
-    return (error('unknown operation -- assemble', symbol) if is_none(val)
-            else head(tail(val)))
+    if is_none(val):
+        return error('unknown operation -- assemble', symbol)
+    else:
+        return head(tail(val))
 
 # PAIR OPERATIONS
 
