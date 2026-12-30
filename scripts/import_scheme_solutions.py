@@ -52,12 +52,13 @@ def mask_comments(text):
 def in_javascript(text, position):
     """Whether the position is in a part that only SICP JS has."""
     before = text[:position]
-    return before.count("<JAVASCRIPT>") > before.count("</JAVASCRIPT>")
+    opened = re.findall(r"<JAVASCRIPT(?:\s[^<>]*)?(?<!/)>", before)
+    return len(opened) > before.count("</JAVASCRIPT>")
 
 
 def find_exercises(chapter):
     """(file, start, end) of each exercise, in the order of their numbers."""
-    files = (ROOT / "xml" / f"chapter{chapter}").glob("section*/subsection*.xml")
+    files = (ROOT / "xml" / f"chapter{chapter}").glob("section*/*.xml")
     found = []
     for path in sorted(files, key=natural):
         text = mask_comments(path.read_text())
