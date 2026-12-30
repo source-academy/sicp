@@ -11,7 +11,7 @@ Open an [issue](https://github.com/source-academy/sicp/issues) with your solutio
 * Do not delete parts of the original. Use `<SPLIT>` and `<SPLITINLINE>` to mark where an adaptation differs. An original index command that you cannot express yet can stay in an XML comment.
 * Mark something that needs fixing with an XML comment containing `FIXME`.
 * Keep XML lines within 80 characters, and programs within 67. No tab characters in programs.
-* An `<EXERCISE>` must have a `<LABEL>` as its first child.
+* An `<EXERCISE>` must have a `<LABEL>` as its first child. A chapter, section or subsection has its `<LABEL>` inside it too.
 
 ## Differences from the original
 
@@ -46,6 +46,10 @@ In the rest of this page, `JAVASCRIPT` stands for `PYTHON` too: the tags `JAVASC
 | --- | --- |
 | `JAVASCRIPTINLINE`, `SCHEMEINLINE` | program text in a sentence. No elements inside, and no leading space |
 | `META`, `METAPHRASE` | a meta variable, or a phrase in angle brackets, in italics |
+| `EM`, `B` | emphasised and bold text |
+| `QUOTE`, `BLOCKQUOTE` | text in quotation marks, or a quotation set apart |
+| `TABLE`, `TR`, `TD` | a table, as in HTML. In the PDF, `SINGLESPACE="yes"` or `DOUBLESPACE="yes"` on a `TR` gives less or more space before the row |
+| `SOFT_HYP` | a place where a word may be hyphenated |
 | `LABEL`, `REF` | with a `NAME` attribute: a target and a reference to it |
 | `COMMENT` | shown only in the comparison edition, in grey |
 | `WEB_ONLY`, `PDF_ONLY` | only in the web editions, or only in the PDF. For the colours of the comparison edition, put `WEB_ONLY` inside `SPLIT` |
@@ -77,6 +81,9 @@ Put an `INDEX` element on a line of its own, with text both before and after it.
 
 | Tag | Effect |
 | --- | --- |
+| `NOINDENT` | no indentation of the paragraph |
+| `EXERCISE_FOLLOWED_BY_TEXT` | adds space after an exercise that running text follows |
+| `FILBREAK` | if used around content, breaks fall only at such places |
 | `KEEP_TOGETHER` | tries to keep the paragraph on one page |
 | `START_KEEP_TOGETHER`, `STOP_KEEP_TOGETHER` | an unbreakable box; the contents must nest properly |
 | `SHRINK_PARAGRAPH`, `STRETCH_PARAGRAPH` | fewer or more lines (`lines`, default 1) |
