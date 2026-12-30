@@ -109,6 +109,13 @@
 // functions from SICP JS 4.1.4
       </JAVASCRIPT>
     </SNIPPET>
+    <SPLIT>
+      <JAVASCRIPT>
+	The names that programs declare are bound in a frame of their own,
+	which is initially empty and encloses the frame with the primitive
+	bindings.
+      </JAVASCRIPT>
+    </SPLIT>
     <SCHEMEINDEX><ORDER>setup-environment</ORDER><SCHEMEINLINE>setup-environment</SCHEMEINLINE></SCHEMEINDEX><SNIPPET PAGE="381">
       <INDEX><DECLARATION>setup_environment</DECLARATION></INDEX>
       <NAME>setup_environment</NAME>
@@ -133,11 +140,13 @@
       </SCHEME>
       <JAVASCRIPT>
 function setup_environment() {
-    return extend_environment(append(primitive_function_symbols,
-                                     primitive_constant_symbols),
-                              append(primitive_function_objects, 
-                                     primitive_constant_values),
-                              the_empty_environment);
+    const primitive_environment =
+        extend_environment(append(primitive_function_symbols,
+                                  primitive_constant_symbols),
+                           append(primitive_function_objects,
+                                  primitive_constant_values),
+                           the_empty_environment);
+    return extend_environment(null, null, primitive_environment);
 }
       </JAVASCRIPT>
     </SNIPPET>
@@ -151,7 +160,7 @@ the_global_environment;
       <JAVASCRIPT_TEST>
 const the_global_environment = setup_environment();
 
-list_ref(head(head(the_global_environment)), 12);
+list_ref(head(head(tail(the_global_environment))), 12);
       </JAVASCRIPT_TEST>
     </SNIPPET>
     <SCHEMEINDEX><ORDER>the-global-environment</ORDER><SCHEMEINLINE>the-global-environment</SCHEMEINLINE></SCHEMEINDEX><SNIPPET PAGE="381">
@@ -627,14 +636,39 @@ apply_primitive_function(my_primitive_plus, list(1, 2));
 	We precede each printed result by
 	an <EM>output prompt</EM> so as to distinguish the value of the
 	program from other output that may be printed. The driver loop gets
-	the program environment of the previous program as argument.
-	As described at the end of section<SPACE/><REF NAME="sec:env-internal-def"/>, the
-	driver loop treats the program as if it were in a block: It
-	scans out the declarations, extends the given environment by a frame
-	containing a binding of each name to
-	<JAVASCRIPTINLINE>"*unassigned*"</JAVASCRIPTINLINE>, and evaluates
-	the program with respect to the extended environment, which
-	is then passed as argument to the next iteration of the driver loop.
+	the global environment as argument and evaluates each program with
+	respect to it. The names that a program declares at top level are
+	added to the global environment, so that the programs that are read in
+	later iterations of the driver loop can refer to them. The function
+	<JAVASCRIPTINLINE>declare_names</JAVASCRIPTINLINE> binds each of them to
+	<JAVASCRIPTINLINE>"*unassigned*"</JAVASCRIPTINLINE> in the first frame
+	of the environment, adding a binding if the name is new. A later
+	program can therefore declare a name again, which replaces its value.
+	<SNIPPET PAGE="383">
+	  <INDEX><DECLARATION>declare_names</DECLARATION></INDEX>
+	  <NAME>declare_names</NAME>
+	  <REQUIRES>functions_4_1_3</REQUIRES>
+	  <JAVASCRIPT>
+function declare_name(symbol, env) {
+    const frame = first_frame(env);
+    function scan(symbols, vals) {
+        if (is_null(symbols)) {
+            set_head(frame, pair(symbol, head(frame)));
+            set_tail(frame, pair("*unassigned*", tail(frame)));
+        } else if (symbol === head(symbols)) {
+            set_head(vals, "*unassigned*");
+        } else {
+            scan(tail(symbols), tail(vals));
+        }
+    }
+    scan(frame_symbols(frame), frame_values(frame));
+}
+<SHORT_SPACE/>
+function declare_names(symbols, env) {
+    for_each(symbol => declare_name(symbol, env), symbols);
+}
+	  </JAVASCRIPT>
+	</SNIPPET>
 	<SNIPPET PAGE="383">
 	  <INDEX><DECLARATION>driver_loop</DECLARATION><SUBINDEX>for metacircular evaluator</SUBINDEX></INDEX>
 	  <NAME>driver_loop</NAME>
@@ -644,6 +678,7 @@ apply_primitive_function(my_primitive_plus, list(1, 2));
 	  <REQUIRES>functions_4_1_4</REQUIRES>
 	  <REQUIRES>user_print</REQUIRES>
 	  <REQUIRES>user_read</REQUIRES>
+	  <REQUIRES>declare_names</REQUIRES>
 	  <EXAMPLE>driver_loop_example</EXAMPLE>
 	  <JAVASCRIPT>
 const input_prompt = "M-evaluate input: ";
@@ -655,12 +690,10 @@ function driver_loop(env) {
        display("evaluator terminated");
     } else {
        const program = parse(input);
-       const locals = scan_out_declarations(program);
-       const unassigneds = list_of_unassigned(locals);
-       const program_env = extend_environment(locals, unassigneds, env);
-       const output = evaluate(program, program_env);
+       declare_names(scan_out_declarations(program), env);
+       const output = evaluate(program, env);
        user_print(output_prompt, output);
-       return driver_loop(program_env);
+       return driver_loop(env);
     }
 }
 	  </JAVASCRIPT>
@@ -674,17 +707,14 @@ function driver_loop(env, history) {
         display("", history + "\n--- session end ---\n");
     } else {
         const program = parse(input);
-        const locals = scan_out_declarations(program);
-        const unassigneds = list_of_unassigned(locals);
-        const program_env = extend_environment(
-                                locals, unassigneds, env);
-        const output = evaluate(program, program_env);
+        declare_names(scan_out_declarations(program), env);
+        const output = evaluate(program, env);
         const new_history = history +
               input_prompt +
               input +
               output_prompt +
               to_string(output);
-        return driver_loop(program_env, new_history);
+        return driver_loop(env, new_history);
     }
 }
 
