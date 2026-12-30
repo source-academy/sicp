@@ -89,7 +89,10 @@ export const preamble = `\\documentclass[nocrop,7x10]{../mitpress/mit}
   ]{caption}
 
 \\raggedbottom
-
+${
+  // Inline Python names cannot be hyphenated, so paragraphs need room to stretch
+  edition.language.key === "py" ? "\\emergencystretch=3em\n" : ""
+}
 %%% NOTE: all the vertical heights of the document is controlled here
 \\setlength\\headsep{1pc}
 \\setlength\\headheight{1pc}
