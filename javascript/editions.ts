@@ -157,23 +157,6 @@ export function getPublishedChapterCount(): number {
   return n;
 }
 
-// Drafted Python sections that no build target publishes yet; drop an entry to
-// publish it. The paths are relative to the xml root because bare file names
-// repeat across sections. Nothing may reference a held-back section.
-const pythonHeldBackSections: ReadonlySet<string> = new Set([
-  "chapter3/section2/subsection6.xml" // 3.2.6 CSE Machine
-]);
-
-// Also accepts the .tex name of a section, as \input lines use it.
-export function isHeldBackSection(
-  xmlPath: string,
-  edition: Edition = getEdition()
-): boolean {
-  if (edition.language.key !== "py") return false;
-  const normalized = xmlPath.replace(/\\/g, "/").replace(/\.tex$/, ".xml");
-  return pythonHeldBackSections.has(normalized);
-}
-
 export function getCompanionLanguage(
   edition: Edition = getEdition()
 ): LanguageDescriptor {

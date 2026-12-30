@@ -121,16 +121,6 @@ defmodule Cadet.Chatbot.SicpyNotesWithIndex.Chapter3 do
   Key terms: TDZ (temporal dead zone), bank account, block structure (in environment model), declaration (use of name before), environment model of evaluation, environment model of evaluation (internal declarations), environment model of evaluation (message passing), internal declaration (in environment model), make_account (in environment model), message passing (environment model and), mutual recursion, program environment, recursion (mutual), sqrt (in environment model), temporal dead zone (TDZ)
   """
 
-  @summary_3_2_5 """
-  3.2.5 CSE Machine
-  1. What the Environment Model Leaves Unspecified:
-  - Notes the environment model explains what names refer to but not the bookkeeping of *how* the interpreter tracks the current environment across an evaluation, e.g. what happens to the environment after a subexpression like `f(x) + y` finishes evaluating `f(x)`.
-  2. Left-to-Right Evaluation, Concretely:
-  - Illustrates decomposing an arithmetic expression like `1 + (2 * 3)` into operands plus an instruction, foreshadowing the more detailed control-and-environment-stack machine developed for the interpreter in chapter 5.
-
-  Key terms: CSE machine
-  """
-
   @summary_3_3 """
   3.3 Modeling with Mutable Data
   1. Mutators Join Constructors and Selectors:
