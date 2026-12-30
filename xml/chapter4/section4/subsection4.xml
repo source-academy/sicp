@@ -4388,7 +4388,21 @@ put("unique", "evaluate_query", uniquely_asserted);
     <SOLUTION>
     <SCHEME>
       Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
-      In the language of the <SCHEMEINLINE>amb</SCHEMEINLINE> evaluator, a query has a single frame as input and produces a single frame, so the streams disappear. For negation, the evaluator needs <SCHEMEINLINE>if-fail</SCHEMEINLINE> of exercise<SPACE/><REF NAME="ex:if-fail"/> and <SCHEMEINLINE>permanent-set!</SCHEMEINLINE> of exercise<SPACE/><REF NAME="ex:permanent-set"/>: we record that the negated query has succeeded in a way that backtracking does not undo.
+      In the language of the <SCHEMEINLINE>amb</SCHEMEINLINE> evaluator, a query has a single frame as input and produces a single frame, so the streams disappear. For negation, the evaluator needs <SCHEMEINLINE>if-fail</SCHEMEINLINE> of exercise<SPACE/><REF NAME="ex:if-fail"/> and <SCHEMEINLINE>permanent-set!</SCHEMEINLINE> of exercise<SPACE/><REF NAME="ex:permanent-set"/>: we record that the negated query has succeeded in a way that backtracking does not undo. The negated query may have infinitely many solutions, but one is enough. We therefore also add to the <SCHEMEINLINE>amb</SCHEMEINLINE> evaluator a special form <SCHEMEINLINE>once</SCHEMEINLINE>, which discards the alternatives that remain after the first value of its operand:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (once? exp) (tagged-list? exp 'once))
+
+(define (analyze-once exp)
+  (let ((proc (analyze (cadr exp))))
+    (lambda (env succeed fail)
+      (proc env
+            (lambda (value fail2)
+              (succeed value fail))
+            fail))))
+        </SCHEME>
+      </SNIPPET>
+      <SCHEMEINLINE>Analyze</SCHEMEINLINE> gets the clause <SCHEMEINLINE>((once? exp) (analyze-once exp))</SCHEMEINLINE>. The query evaluator, written in the language of the <SCHEMEINLINE>amb</SCHEMEINLINE> evaluator, is then:
       <SNIPPET>
         <SCHEME>
 (define (qeval query frame)
@@ -4411,7 +4425,7 @@ put("unique", "evaluate_query", uniquely_asserted);
 
 (define (succeeds? query frame)
   (let ((found false))
-    (if-fail (begin (qeval query frame)
+    (if-fail (begin (once (qeval query frame))
                     (permanent-set! found true)
                     (amb))
              true)

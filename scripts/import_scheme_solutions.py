@@ -45,6 +45,11 @@ def natural(path):
     return [int(n) for n in re.findall(r"\d+", str(path))]
 
 
+def book_order(path):
+    # The introduction sectionN.xml comes before subsectionN.xml
+    return natural(path.parent), path.stem.startswith("subsection"), natural(path.name)
+
+
 def mask_comments(text):
     return re.sub(r"<!--.*?-->", lambda m: " " * len(m[0]), text, flags=re.S)
 
@@ -60,7 +65,7 @@ def find_exercises(chapter):
     """(file, start, end) of each exercise, in the order of their numbers."""
     files = (ROOT / "xml" / f"chapter{chapter}").glob("section*/*.xml")
     found = []
-    for path in sorted(files, key=natural):
+    for path in sorted(files, key=book_order):
         text = mask_comments(path.read_text())
         for match in re.finditer(r"<EXERCISE\b.*?</EXERCISE>", text, re.S):
             if not in_javascript(text, match.start()):
