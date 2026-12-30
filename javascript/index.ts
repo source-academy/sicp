@@ -46,6 +46,7 @@ import { createTocJson } from "./generateTocJson.js";
 import { setupReferencesJson } from "./processingFunctions/processReferenceJson.js";
 import { createMain } from "./commands/utils.js";
 import { getEdition, getPublishedChapterCount } from "./editions.js";
+import { createSchemeReferenceResolver } from "./editionReferences.js";
 import type { WriteBuffer } from "./types.js";
 
 export let parseType;
@@ -56,6 +57,10 @@ const markdownWriteTo: WriteBuffer = []; // accumulates the single-file md outpu
 const edition = getEdition();
 const __dirname = path.resolve(import.meta.dirname);
 const inputDir = path.join(__dirname, "..", edition.inputDirName);
+const resolveReferences =
+  edition.language.key === "scm"
+    ? createSchemeReferenceResolver(inputDir)
+    : undefined;
 
 // Front matter authored for the JavaScript edition (Guy Steele's foreword,
 // the Henz/Wrigstad preface, and their acknowledgments) that has no Python
@@ -66,6 +71,9 @@ const inputDir = path.join(__dirname, "..", edition.inputDirName);
 const isPythonEdition = edition.language.key === "py";
 const pythonExcludedFrontmatter =
   /(02foreword02|03prefaces03|04acknowledgements04)/;
+// The foreword and preface have no Scheme text, and the appendix is about SICP JS
+const isSchemeEdition = edition.language.key === "scm";
+const schemeExcludedFrontmatter = /(02foreword02|03prefaces03|99making99)/;
 
 // Chapters beyond this cutoff (see getPublishedChapterCount) are skipped
 // wholesale below, for every build target that walks this tree (web, json,
@@ -111,6 +119,7 @@ async function translateXml(filepath, filename, option) {
   //   return;
   // }
   const doc = new dom().parseFromString(data);
+  resolveReferences?.(doc);
   const writeTo = [];
 
   if (parseType == "pdf") {
@@ -268,7 +277,8 @@ async function recursiveTranslateXml(filepath, option) {
       if (
         (parseType == "web" || parseType == "json" || parseType == "md") &&
         (file.match(/indexpreface/) ||
-          (isPythonEdition && file.match(pythonExcludedFrontmatter)))
+          (isPythonEdition && file.match(pythonExcludedFrontmatter)) ||
+          (isSchemeEdition && file.match(schemeExcludedFrontmatter)))
       ) {
         // remove index section (and, in the Python edition, the
         // JavaScript-edition foreword/preface/acknowledgments) from the
