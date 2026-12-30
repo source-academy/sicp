@@ -1017,7 +1017,24 @@ head(tail(tail(tail(mul(p1, p2)))));
     </SPLITINLINE>
     to work for polynomials with coefficients that are themselves polynomials.
     <LABEL NAME="ex:adjoin-term"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A polynomial is zero if all its coefficients are zero. In the polynomial package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (zero-poly? p)
+  (define (all-zero? terms)
+    (or (empty-termlist? terms)
+        (and (=zero? (coeff (first-term terms)))
+             (all-zero? (rest-terms terms)))))
+  (all-zero? (term-list p)))
+
+(put '=zero? '(polynomial) zero-poly?)
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Extend the polynomial system to include
@@ -1025,7 +1042,7 @@ head(tail(tail(tail(mul(p1, p2)))));
     subtraction of polynomials.
     (Hint: You may find it helpful to define a generic negation operation.)
     <LABEL NAME="ex:sub-poly"/>
-    <SOLUTION>
+    <SOLUTION><SPLIT><JAVASCRIPT>
       <SNIPPET EVAL="no">
 	<NAME>ex_2_88_solution</NAME>
 	<JAVASCRIPT>
@@ -1055,7 +1072,56 @@ function sub_poly(p1, p2) {
 }
 	</JAVASCRIPT>
       </SNIPPET>
-    </SOLUTION>
+    </JAVASCRIPT><SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We define a generic negation operation, and subtract a polynomial by adding its negation.
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (negate x) (apply-generic 'negate x))
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'negate '(scheme-number)
+     (lambda (x) (tag (- x))))
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'negate '(rational)
+     (lambda (x) (tag (make-rat (- (numer x)) (denom x)))))
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'negate '(complex)
+     (lambda (z)
+       (tag (make-from-real-imag (- (real-part z))
+                                 (- (imag-part z))))))
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (negate-terms terms)
+  (if (empty-termlist? terms)
+      terms
+      (let ((t (first-term terms)))
+        (adjoin-term (make-term (order t) (negate (coeff t)))
+                     (negate-terms (rest-terms terms))))))
+
+(define (negate-poly p)
+  (make-poly (variable p) (negate-terms (term-list p))))
+
+(define (sub-poly p1 p2)
+  (add-poly p1 (negate-poly p2)))
+
+(put 'negate '(polynomial)
+     (lambda (p) (tag (negate-poly p))))
+(put 'sub '(polynomial polynomial)
+     (lambda (p1 p2) (tag (sub-poly p1 p2))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME></SPLIT></SOLUTION>
   </EXERCISE>
 
   <EXERCISE>
@@ -1066,7 +1132,31 @@ function sub_poly(p1, p2) {
     </SPLITINLINE>
     that implement the term-list representation described above as
     appropriate for dense polynomials.
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A dense term list is the list of all the coefficients, from the highest order down to the constant term. Only <SCHEMEINLINE>adjoin-term</SCHEMEINLINE> and <SCHEMEINLINE>first-term</SCHEMEINLINE> differ in an interesting way. <SCHEMEINLINE>Adjoin-term</SCHEMEINLINE> fills the gap below the new term with zeros.
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (adjoin-term term term-list)
+  (cond ((=zero? (coeff term)) term-list)
+        ((= (order term) (length term-list))
+         (cons (coeff term) term-list))
+        (else (adjoin-term term (cons 0 term-list)))))
+
+(define (first-term term-list)
+  (make-term (- (length term-list) 1) (car term-list)))
+
+(define (the-empty-termlist) '())
+(define (rest-terms term-list) (cdr term-list))
+(define (empty-termlist? term-list) (null? term-list))
+(define (make-term order coeff) (list order coeff))
+(define (order term) (car term))
+(define (coeff term) (cadr term))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     <LABEL NAME="ex:2_90"/>
@@ -1079,7 +1169,62 @@ function sub_poly(p1, p2) {
     different types of term lists and make the operations on term lists
     generic.  Redesign the polynomial system to implement this generalization.
     This is a major effort, not a local change.
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      We tag each term list with its representation, install the operations on term lists in one package for each representation, and dispatch on the tag. The operations of the sparse representation:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (install-sparse-package)
+  (define (tag terms) (attach-tag 'sparse terms))
+  (put 'first-term '(sparse)
+       (lambda (terms) (car terms)))
+  (put 'rest-terms '(sparse)
+       (lambda (terms) (tag (cdr terms))))
+  (put 'empty-termlist? '(sparse)
+       (lambda (terms) (null? terms)))
+  (put 'adjoin-term 'sparse
+       (lambda (term terms)
+         (tag (if (=zero? (coeff term))
+                  terms
+                  (cons term terms)))))
+  'done)
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (install-dense-package)
+  (define (tag terms) (attach-tag 'dense terms))
+  (define (adjoin term terms)
+    (cond ((=zero? (coeff term)) terms)
+          ((= (order term) (length terms))
+           (cons (coeff term) terms))
+          (else (adjoin term (cons 0 terms)))))
+  (put 'first-term '(dense)
+       (lambda (terms)
+         (make-term (- (length terms) 1) (car terms))))
+  (put 'rest-terms '(dense)
+       (lambda (terms) (tag (cdr terms))))
+  (put 'empty-termlist? '(dense)
+       (lambda (terms) (null? terms)))
+  (put 'adjoin-term 'dense
+       (lambda (term terms) (tag (adjoin term terms))))
+  'done)
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET>
+        <SCHEME>
+(define (first-term terms) (apply-generic 'first-term terms))
+(define (rest-terms terms) (apply-generic 'rest-terms terms))
+(define (empty-termlist? terms)
+  (apply-generic 'empty-termlist? terms))
+(define (adjoin-term term terms)
+  ((get 'adjoin-term (type-tag terms)) term (contents terms)))
+(define (the-empty-termlist-like terms)
+  (attach-tag (type-tag terms) '()))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
  
   <INDEX>term list of polynomial<SUBINDEX>representing</SUBINDEX><CLOSE/></INDEX>
 
@@ -1226,7 +1371,41 @@ function div_terms(L1, L2) {
 }
       </JAVASCRIPT>
     </SNIPPET>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The quotient has the new term as its highest term, followed by the quotient of what remains after subtracting the product of the new term and the divisor:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (sub-terms L1 L2)
+  (add-terms L1 (negate-terms L2)))
+
+(define (div-terms L1 L2)
+  (if (empty-termlist? L1)
+      (list (the-empty-termlist) (the-empty-termlist))
+      (let ((t1 (first-term L1))
+            (t2 (first-term L2)))
+        (if (&gt; (order t2) (order t1))
+            (list (the-empty-termlist) L1)
+            (let ((new-t (make-term (- (order t1) (order t2))
+                                    (div (coeff t1) (coeff t2)))))
+              (let ((rest-of-result
+                     (div-terms
+                      (sub-terms L1 (mul-term-by-all-terms new-t L2))
+                      L2)))
+                (list (adjoin-term new-t (car rest-of-result))
+                      (cadr rest-of-result))))))))
+
+(define (div-poly p1 p2)
+  (if (same-variable? (variable p1) (variable p2))
+      (let ((result (div-terms (term-list p1) (term-list p2))))
+        (list (make-poly (variable p1) (car result))
+              (make-poly (variable p1) (cadr result))))
+      (error "Polys not in same var -- DIV-POLY" (list p1 p2))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <SUBHEADING>
     <NAME>Hierarchies of types in symbolic algebra</NAME>
@@ -1290,7 +1469,63 @@ function div_terms(L1, L2) {
     that addition and multiplication of polynomials works for polynomials
     in different variables.  (This is not easy!)
     <LABEL NAME="ex:2_92"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      We order the variables alphabetically, and require of a polynomial that its coefficients only contain variables that come later than its own. A polynomial in a later variable is then a constant with respect to an earlier one. We assume that ordinary numbers need no tags, as in exercise<SPACE/><REF NAME="ex:no-tags"/>. In the polynomial package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (earlier? v1 v2)
+  (string&lt;? (symbol-&gt;string v1) (symbol-&gt;string v2)))
+
+(define (constant-poly variable c)
+  (make-poly variable
+             (adjoin-term (make-term 0 c) (the-empty-termlist))))
+
+(define (combine terms-op p1 p2)
+  (let ((v1 (variable p1))
+        (v2 (variable p2)))
+    (cond ((same-variable? v1 v2)
+           (make-poly v1 (terms-op (term-list p1) (term-list p2))))
+          ((earlier? v1 v2)
+           (combine terms-op p1 (constant-poly v1 (tag p2))))
+          (else
+           (combine terms-op (constant-poly v2 (tag p1)) p2)))))
+
+(define (add-poly p1 p2) (combine add-terms p1 p2))
+(define (mul-poly p1 p2) (combine mul-terms p1 p2))
+
+(define (install-with-number name poly-op)
+  (put name '(polynomial scheme-number)
+       (lambda (p n)
+         (tag (poly-op p (constant-poly (variable p) n)))))
+  (put name '(scheme-number polynomial)
+       (lambda (n p)
+         (tag (poly-op (constant-poly (variable p) n) p)))))
+
+(install-with-number 'add add-poly)
+(install-with-number 'mul mul-poly)
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET>
+        <SCHEME>
+(define (canonical x)
+  (if (and (pair? x) (eq? (type-tag x) 'polynomial))
+      (let ((var (car (contents x))))
+        (define (sum terms)
+          (if (null? terms)
+              0
+              (let ((term (car terms)))
+                (add (mul (canonical (cadr term))
+                          (make-polynomial
+                           var
+                           (list (list (car term) 1))))
+                     (sum (cdr terms))))))
+        (sum (cdr (contents x))))
+      x))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
   
   <INDEX>hierarchy of types<SUBINDEX><ORDER>symbolic</ORDER>in symbolic algebra<CLOSE/></SUBINDEX></INDEX>
   <INDEX>polynomial(s)<SUBINDEX>hierarchy of types</SUBINDEX><CLOSE/></INDEX>
@@ -1370,7 +1605,32 @@ const rf = make_rational(p2, p1);
     </SPLITINLINE>
     does not reduce fractions to lowest terms.
     <LABEL NAME="ex:make-rat-poly"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      In the rational package, the operations on numerators and denominators become the generic ones, and <SCHEMEINLINE>make-rat</SCHEMEINLINE> no longer reduces:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (make-rat n d)
+  (cons n d))
+(define (add-rat x y)
+  (make-rat (add (mul (numer x) (denom y))
+                 (mul (numer y) (denom x)))
+            (mul (denom x) (denom y))))
+(define (sub-rat x y)
+  (make-rat (sub (mul (numer x) (denom y))
+                 (mul (numer y) (denom x)))
+            (mul (denom x) (denom y))))
+(define (mul-rat x y)
+  (make-rat (mul (numer x) (numer y))
+            (mul (denom x) (denom y))))
+(define (div-rat x y)
+  (make-rat (mul (numer x) (denom y))
+            (mul (denom x) (numer y))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
   <EXERCISE_FOLLOWED_BY_TEXT/>
   <TEXT>
     We can reduce polynomial fractions to lowest terms using the same idea
@@ -1527,7 +1787,44 @@ greatest_common_divisor(p1, p2);
     </SNIPPET>
     and check your result by hand.
     <LABEL NAME="ex:remainder-terms"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      In the polynomial package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (remainder-terms a b)
+  (cadr (div-terms a b)))
+
+(define (gcd-terms a b)
+  (if (empty-termlist? b)
+      a
+      (gcd-terms b (remainder-terms a b))))
+
+(define (gcd-poly p1 p2)
+  (if (same-variable? (variable p1) (variable p2))
+      (make-poly (variable p1)
+                 (gcd-terms (term-list p1) (term-list p2)))
+      (error "Polys not in same var -- GCD-POLY" (list p1 p2))))
+
+(put 'greatest-common-divisor '(polynomial polynomial)
+     (lambda (p1 p2) (tag (gcd-poly p1 p2))))
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'greatest-common-divisor '(scheme-number scheme-number)
+     (lambda (x y) (tag (gcd x y))))
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (greatest-common-divisor x y)
+  (apply-generic 'greatest-common-divisor x y))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE> 
     Define <LATEXINLINE>$P_{1}$</LATEXINLINE>,
@@ -1596,7 +1893,22 @@ greatest_common_divisor(p1, p2);
     </SPLITINLINE>
     while computing the GCD or try performing the division by hand.
     <LABEL NAME="ex:gcd-of-polys"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      We define the polynomials and compute the greatest common divisor:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define p1 (make-polynomial 'x '((2 1) (1 -2) (0 1))))
+(define p2 (make-polynomial 'x '((2 11) (0 7))))
+(define p3 (make-polynomial 'x '((1 13) (0 5))))
+(define q1 (mul p1 p2))
+(define q2 (mul p1 p3))
+(greatest-common-divisor q1 q2)
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
   <EXERCISE_FOLLOWED_BY_TEXT/>
   <SHORT_PAGE lines="1"/>
   <TEXT>
@@ -1704,7 +2016,37 @@ greatest_common_divisor(p1, p2);
 	divisor.
       </LI>
     </OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      Part a. We multiply the dividend by the integerizing factor. Part b. When the algorithm ends, we divide the coefficients by their greatest common divisor. In the polynomial package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (scale-terms factor terms)
+  (mul-term-by-all-terms (make-term 0 factor) terms))
+
+(define (pseudoremainder-terms a b)
+  (if (empty-termlist? a)
+      a
+      (let ((factor (expt (coeff (first-term b))
+                          (max 0 (+ 1 (- (order (first-term a))
+                                         (order (first-term b))))))))
+        (cadr (div-terms (scale-terms factor a) b)))))
+
+(define (remove-common-factor terms)
+  (if (empty-termlist? terms)
+      terms
+      (scale-terms (/ 1 (apply gcd (map coeff terms)))
+                   terms)))
+
+(define (gcd-terms a b)
+  (if (empty-termlist? b)
+      (remove-common-factor a)
+      (gcd-terms b (pseudoremainder-terms a b))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
   <INDEX>polynomial arithmetic<SUBINDEX>greatest common divisor</SUBINDEX><CLOSE/></INDEX>
   <INDEX>rational function<SUBINDEX>reducing to lowest terms</SUBINDEX><OPEN/></INDEX>
   <INDEX>reducing to lowest terms<OPEN/></INDEX>
@@ -1900,7 +2242,63 @@ add(rf1, rf2);
         See if you get the correct answer, correctly reduced to lowest terms.
       </LI>
     </OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Part a. In the polynomial package, <SCHEMEINLINE>reduce-terms</SCHEMEINLINE> computes the greatest common divisor, multiplies both term lists by the integerizing factor before dividing by it, and finally removes the factor that all coefficients have in common:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (leading-order terms)
+  (if (empty-termlist? terms)
+      0
+      (order (first-term terms))))
+
+(define (reduce-terms n d)
+  (let* ((g (gcd-terms n d))
+         (factor (expt (coeff (first-term g))
+                       (+ 1 (- (max (leading-order n)
+                                    (leading-order d))
+                               (order (first-term g))))))
+         (nn (car (div-terms (scale-terms factor n) g)))
+         (dd (car (div-terms (scale-terms factor d) g)))
+         (common (apply gcd (append (map coeff nn) (map coeff dd)))))
+    (list (scale-terms (/ 1 common) nn)
+          (scale-terms (/ 1 common) dd))))
+
+(define (reduce-poly p1 p2)
+  (if (same-variable? (variable p1) (variable p2))
+      (let ((result (reduce-terms (term-list p1) (term-list p2))))
+        (list (make-poly (variable p1) (car result))
+              (make-poly (variable p1) (cadr result))))
+      (error "Polys not in same var -- REDUCE-POLY" (list p1 p2))))
+
+(put 'reduce '(polynomial polynomial)
+     (lambda (p1 p2) (map tag (reduce-poly p1 p2))))
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (reduce-integers n d)
+  (let ((g (gcd n d)))
+    (list (/ n g) (/ d g))))
+
+(put 'reduce '(scheme-number scheme-number)
+     (lambda (n d) (map tag (reduce-integers n d))))
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (reduce n d) (apply-generic 'reduce n d))
+        </SCHEME>
+      </SNIPPET>
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (make-rat n d)
+  (let ((result (reduce n d)))
+    (cons (car result) (cadr result))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
   <EXERCISE_FOLLOWED_BY_TEXT/>
   <TEXT>
     The GCD computation is at the heart of any system that does operations
