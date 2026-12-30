@@ -20,7 +20,7 @@ const subscripts: Record<string, string> = {
 const math = (tex: string) =>
   tex
     // identifiers first, so that their underscores are not read as subscripts
-    .split(/(\\texttt\{(?:\\char`_|\\.|[^{}\\])*\})/)
+    .split(/(\\texttt\{(?:\\.|[^{}\\])*\})/)
     .map((part, i) =>
       i % 2 === 1
         ? part.slice("\\texttt{".length, -1).replace(/\\char`/g, "")
