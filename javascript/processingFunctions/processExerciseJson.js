@@ -2,6 +2,16 @@ import { recursiveProcessTextJson } from "../parseXmlJson";
 import { missingExerciseWarning } from "./warnings.js";
 import { referenceStore } from "./processReferenceJson";
 
+// A solution written for one language only leaves empty lists and snippets in
+// the other editions.
+const isVisible = item =>
+  Boolean(
+    item.body?.trim() ||
+    item.output?.trim() ||
+    item.src ||
+    item.child?.some(isVisible)
+  );
+
 let unlabeledEx = 0;
 const processExerciseJson = (node, obj) => {
   const label = node.getElementsByTagName("LABEL")[0];
@@ -31,7 +41,9 @@ const processExerciseJson = (node, obj) => {
   if (solution) {
     const childObj = {};
     recursiveProcessTextJson(solution.firstChild, childObj);
-    obj["solution"] = childObj["child"];
+    if (childObj["child"]?.some(isVisible)) {
+      obj["solution"] = childObj["child"];
+    }
   }
 };
 
