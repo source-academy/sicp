@@ -2189,6 +2189,8 @@ list("logical_composition",
       </JAVASCRIPT>
     </SPLIT>
     <SOLUTION>
+      <SPLIT>
+	<JAVASCRIPT>
       GitHub user EmilyOng provides a solution for the alternative:
       how to implement 
       <JAVASCRIPTINLINE>&amp;&amp;</JAVASCRIPTINLINE> and
@@ -2237,6 +2239,114 @@ display(logical_comp_decl_to_conditional_expr_decl(parse("a || b;")));
 display(logical_comp_decl_to_conditional_expr_decl(parse("(a &amp;&amp; !b) || (!a &amp;&amp; b);")));
 	</JAVASCRIPT>
       </SNIPPET>
+      GitHub user lazaruszzzzz provides a solution that installs
+      <JAVASCRIPTINLINE>&amp;&amp;</JAVASCRIPTINLINE> and
+      <JAVASCRIPTINLINE>||</JAVASCRIPTINLINE>
+      directly, without deriving them from conditionals. It uses the syntax
+      selectors above:
+      <SNIPPET EVAL="no">
+	<JAVASCRIPT>
+function is_logical_composition(component) {
+    return is_tagged_list(component, "logical_composition");
+}
+function eval_and(component, env) {
+    return is_truthy(evaluate(first_expression(component), env))
+           ? evaluate(second_expression(component), env)
+           : false;
+}
+function eval_or(component, env) {
+    return is_truthy(evaluate(first_expression(component), env))
+           ? true
+           : evaluate(second_expression(component), env);
+}
+function eval_logical_composition(component, env) {
+    return logical_operation(component) === "&amp;&amp;"
+           ? eval_and(component, env)
+           : eval_or(component, env);
+}
+	</JAVASCRIPT>
+      </SNIPPET>
+      In <JAVASCRIPTINLINE>evaluate</JAVASCRIPTINLINE>, we add the clause
+      <SNIPPET EVAL="no">
+	<JAVASCRIPT>
+: is_logical_composition(component)
+? eval_logical_composition(component, env)
+	</JAVASCRIPT>
+      </SNIPPET>
+	</JAVASCRIPT>
+	<SCHEME>
+      We can install <SCHEMEINLINE>and</SCHEMEINLINE> and
+      <SCHEMEINLINE>or</SCHEMEINLINE> as special forms with their own
+      evaluation procedures:
+      <SNIPPET EVAL="no">
+	<SCHEME>
+(define (and? exp) (tagged-list? exp 'and))
+(define (or? exp) (tagged-list? exp 'or))
+
+(define (eval-and exp env)
+  (define (loop exps)
+    (let ((value (eval (car exps) env)))
+      (cond ((null? (cdr exps)) value)
+            ((true? value) (loop (cdr exps)))
+            (else false))))
+  (if (null? (cdr exp))
+      true
+      (loop (cdr exp))))
+
+(define (eval-or exp env)
+  (define (loop exps)
+    (if (null? exps)
+        false
+        (let ((value (eval (car exps) env)))
+          (if (true? value)
+              value
+              (loop (cdr exps))))))
+  (loop (cdr exp)))
+	</SCHEME>
+      </SNIPPET>
+      In <SCHEMEINLINE>eval</SCHEMEINLINE>, we add the clauses
+      <SNIPPET EVAL="no">
+	<SCHEME>
+((and? exp) (eval-and exp env))
+((or? exp) (eval-or exp env))
+	</SCHEME>
+      </SNIPPET>
+      Alternatively, we can implement them as derived expressions. The
+      procedure <SCHEMEINLINE>or-&gt;if</SCHEMEINLINE> passes the value of the first
+      expression to a <SCHEMEINLINE>lambda</SCHEMEINLINE> expression, so that it is
+      evaluated only once, and delays the remaining expressions in a
+      procedure without parameters:
+      <SNIPPET EVAL="no">
+	<SCHEME>
+(define (and-&gt;if exp)
+  (define (expand exps)
+    (if (null? (cdr exps))
+        (car exps)
+        (make-if (car exps) (expand (cdr exps)) 'false)))
+  (if (null? (cdr exp))
+      'true
+      (expand (cdr exp))))
+
+(define (or-&gt;if exp)
+  (define (expand exps)
+    (if (null? exps)
+        'false
+        (list (make-lambda '(value rest)
+                           (list (make-if 'value 'value '(rest))))
+              (car exps)
+              (make-lambda '() (list (expand (cdr exps)))))))
+  (expand (cdr exp)))
+	</SCHEME>
+      </SNIPPET>
+      The clauses then are
+      <SNIPPET EVAL="no">
+	<SCHEME>
+((and? exp) (eval (and-&gt;if exp) env))
+((or? exp) (eval (or-&gt;if exp) env))
+	</SCHEME>
+      </SNIPPET>
+	</SCHEME>
+      </SPLIT>
     </SOLUTION>
   </EXERCISE>
   
