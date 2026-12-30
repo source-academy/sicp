@@ -80,6 +80,46 @@ function factorial(n) {
 }
                      `));
       </JAVASCRIPT>
+      <EXPECTED>[1, [2, [1, null]]]</EXPECTED>
+      <JAVASCRIPT_TEST>
+// compiled code runs on a machine of its own, because the evaluator's
+// driver loop needs input
+const machine = make_machine(
+    list("env", "val", "fun", "argl", "continue"),
+    list(list("list", list),
+         list("pair", pair),
+         list("lookup_symbol_value", lookup_symbol_value),
+         list("assign_symbol_value", assign_symbol_value),
+         list("extend_environment", extend_environment),
+         list("extend_block_environment", extend_block_environment),
+         list("make_compiled_function", make_compiled_function),
+         list("compiled_function_env", compiled_function_env),
+         list("compiled_function_entry", compiled_function_entry),
+         list("is_primitive_function", is_primitive_function),
+         list("apply_primitive_function", apply_primitive_function),
+         list("is_falsy", x => ! is_truthy(x))),
+    instructions(compile(parse(`
+{
+    function make_counter() {
+        let n = 0;
+        function count() {
+            n = n + 1;
+            return n;
+        }
+        return count;
+    }
+    const a = make_counter();
+    const b = make_counter();
+    const first = a();
+    const second = a();
+    const other = b();
+    list(first, second, other);
+}
+    `), "val", "next")));
+set_register_contents(machine, "env", the_global_environment);
+start(machine);
+get_register_contents(machine, "val");
+      </JAVASCRIPT_TEST>
       <JAVASCRIPT_OUTPUT>
 EC-evaluate value:
 undefined
@@ -386,7 +426,7 @@ external-entry
       <JAVASCRIPT>
 "external_entry",
   perform(list(op("initialize_stack"))),
-  assign("env", list(op("get_current_environment"))),
+  assign("env", list(op("get_global_environment"))),
   assign("continue", label("print_result")),
   go_to(reg("val")),
       </JAVASCRIPT>
@@ -458,9 +498,9 @@ external-entry
 	For the interpreted program to refer to the names that
 	are declared at top level in the compiled program, we
         <INDEX>scanning out declarations<SUBINDEX>in compiler</SUBINDEX></INDEX>	
-	scan out the top-level names and 
-	extend the global environment by binding these names to
-	<JAVASCRIPTINLINE>"*unassigned*"</JAVASCRIPTINLINE>,
+	scan out the top-level names and
+	declare them in the global environment with
+	<JAVASCRIPTINLINE>declare_names</JAVASCRIPTINLINE>,
 	knowing that the compiled code will assign them 
 	the correct values.
       </JAVASCRIPT>
@@ -576,12 +616,11 @@ const eceval_operations =
       list("function_environment", function_environment),
       list("function_body"       , function_body),
       list("extend_environment"  , extend_environment),
+      list("extend_block_environment", extend_block_environment),
       list("make_function"       , make_function),
 
-      list("get_current_environment"
-                                 , get_current_environment),
-      list("set_current_environment"
-                                 , set_current_environment),
+      list("get_global_environment", get_global_environment),
+      list("declare_names"           , declare_names),
 
       // Unsorted
       list("is_function_declaration"  , is_function_declaration),
@@ -604,8 +643,8 @@ const eceval_operations =
 
       list(
         "lookup_symbol_value"        , lookup_symbol_value),
-      list("get_current_environment" , get_current_environment),
-      list("set_current_environment" , set_current_environment),
+      list("get_global_environment", get_global_environment),
+      list("declare_names"           , declare_names),
 
       list("user_read"               , prompt),
       list("user_print"              , user_print),
@@ -629,21 +668,15 @@ list(
       test(list(op("is_null"), reg("comp"))),
       branch(label("evaluator_done")),
       assign("comp", list(op("parse"), reg("comp"))),
-      assign("env", list(op("get_current_environment"))),
-
+      assign("env", list(op("get_global_environment"))),
       assign("val", list(op("scan_out_declarations"), reg("comp"))),
-      save("comp"), // temporarily store to comp
-      assign("comp", list(op("list_of_unassigned"), reg("val"))),
-      assign("env", list(op("extend_environment"), 
-                         reg("val"), reg("comp"), reg("env"))),
-      perform(list(op("set_current_environment"), reg("env"))),
-      restore("comp"),
+      perform(list(op("declare_names"), reg("val"), reg("env"))),
       assign("continue", label("print_result")),
       go_to(label("eval_dispatch")),
 
       "external_entry",
       perform(list(op("initialize_stack"))),
-      assign("env", list(op("get_current_environment"))),
+      assign("env", list(op("get_global_environment"))),
       assign("continue", label("print_result")),
       go_to(reg("val")),
 
@@ -927,6 +960,7 @@ const eceval =
       <REQUIRES>headline_4_1_1</REQUIRES>
       <REQUIRES>scan_out_declarations</REQUIRES>
       <REQUIRES>list_of_unassigned</REQUIRES>
+      <REQUIRES>declare_names</REQUIRES>
       <REQUIRES>functions_4_1_2</REQUIRES>
       <REQUIRES>functions_4_1_2</REQUIRES>
       <REQUIRES>functions_4_1_3</REQUIRES>
@@ -943,6 +977,7 @@ const eceval =
       <REQUIRES>compile_conditional</REQUIRES>
       <REQUIRES>compile_sequence</REQUIRES>
       <REQUIRES>make_compiled_function</REQUIRES>
+      <REQUIRES>extend_block_environment</REQUIRES>
       <REQUIRES>compile_lambda</REQUIRES>
       <REQUIRES>compile_lambda_body</REQUIRES>
       <REQUIRES>compile_return</REQUIRES>
@@ -981,12 +1016,8 @@ function compile_and_go(program) {
     const instrs = assemble(instructions(compile(program,
                                                  "val", "return")),
                             eceval);
-    const toplevel_names = scan_out_declarations(program);
-    const unassigneds = list_of_unassigned(toplevel_names);
-    set_current_environment(extend_environment(
-                               toplevel_names,
-                               unassigneds, 
-                               the_global_environment));
+    declare_names(scan_out_declarations(program),
+                  the_global_environment);
     set_register_contents(eceval, "val", instrs);
     set_register_contents(eceval, "flag", true);
     return start(eceval);
@@ -1051,7 +1082,7 @@ EC-evaluate input:
 factorial(5);
       </JAVASCRIPT>
       <JAVASCRIPT_OUTPUT>
-total pushes = 36 
+total pushes = 35 
 maximum depth = 14
 EC-evaluate value:
 120
@@ -1076,7 +1107,7 @@ EC-evaluate value:
         The interpreted version required 144 pushes and a maximum stack depth of 28.
       </SCHEME>
       <JAVASCRIPT>
-        The interpreted version required 151 pushes and a maximum stack depth of 28.
+        The interpreted version required 144 pushes and a maximum stack depth of 28.
       </JAVASCRIPT>
     </SPLITINLINE>
     This illustrates the optimization that results from our compilation strategy.

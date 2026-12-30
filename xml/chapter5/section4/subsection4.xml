@@ -149,14 +149,9 @@
   assign("comp", list(op("parse"), reg("comp"))),
   test(list(op("is_null"), reg("comp"))),
   branch(label("evaluator_done")),
-  assign("env", list(op("get_current_environment"))),
+  assign("env", list(op("get_global_environment"))),
   assign("val", list(op("scan_out_declarations"), reg("comp"))),
-  save("comp"),    // so we can use it to temporarily hold $\texttt{*unassigned*}$ values
-  assign("comp", list(op("list_of_unassigned"), reg("val"))),
-  assign("env", list(op("extend_environment"), 
-                     reg("val"), reg("comp"), reg("env"))),
-  perform(list(op("set_current_environment"), reg("env"))),
-  restore("comp"), // the program 
+  perform(list(op("declare_names"), reg("val"), reg("env"))),
   assign("continue", label("print_result")),
   go_to(label("eval_dispatch")),
 "print_result",
@@ -170,26 +165,19 @@
       <SCHEME>
       </SCHEME>
       <JAVASCRIPT>
-        We store the current environment, initially the global environment,
-        in the variable <JAVASCRIPTINLINE>current_@environment</JAVASCRIPTINLINE>
-        and update it each time around the loop to remember past declarations.
-        The operations
-	<JAVASCRIPTINLINE>get_@current_@environment</JAVASCRIPTINLINE> and
-	<JAVASCRIPTINLINE>set_@current_@environment</JAVASCRIPTINLINE> 
-	simply get and set this variable.
+        As in the driver loop of section<SPACE/><REF NAME="sec:running-eval"/>,
+        the program is evaluated in the global environment, after the
+        machine operation <JAVASCRIPTINLINE>declare_names</JAVASCRIPTINLINE>
+        has added the names that the program declares at top level. The
+        operation
+        <JAVASCRIPTINLINE>get_@global_@environment</JAVASCRIPTINLINE>
+        returns that environment:
     <SNIPPET EVAL="no">
-      <INDEX><DECLARATION>get_current_environment</DECLARATION></INDEX>
-      <INDEX><DECLARATION>set_current_environment</DECLARATION></INDEX>
+      <INDEX><DECLARATION>get_global_environment</DECLARATION></INDEX>
       <NAME>the_global</NAME>
       <JAVASCRIPT>
-let current_environment = the_global_environment;
-<SHORT_SPACE/>
-function get_current_environment() {
-    return current_environment;
-}
-<SHORT_SPACE/>
-function set_current_environment(env) {
-    current_environment = env;
+function get_global_environment() {
+    return the_global_environment;
 }
       </JAVASCRIPT>
       </SNIPPET>
@@ -312,6 +300,7 @@ const eceval = make_machine(list("comp", "env", "val", "fun",
       <REQUIRES>functions_4_1_4</REQUIRES>
       <REQUIRES>user_print</REQUIRES>
       <REQUIRES>the_global</REQUIRES>
+      <REQUIRES>declare_names</REQUIRES>
       <REQUIRES>make_machine</REQUIRES>
       <REQUIRES>start</REQUIRES>
       <REQUIRES>eceval_operations</REQUIRES>
@@ -335,14 +324,9 @@ const eceval_controller =
       test(list(op("is_null"), reg("comp"))),
       branch(label("evaluator_done")),
       assign("comp", list(op("parse"), reg("comp"))),
-      assign("env", list(op("get_current_environment"))),
-      assign("val", list(op("scan_out_declarations"), reg("comp"))),
-      save("comp"), // temporarily store to comp
-      assign("comp", list(op("list_of_unassigned"), reg("val"))),
-      assign("env", list(op("extend_environment"), 
-                         reg("val"), reg("comp"), reg("env"))),
-      perform(list(op("set_current_environment"), reg("env"))),
-      restore("comp"),
+      assign("env", list(op("get_global_environment"))),
+  assign("val", list(op("scan_out_declarations"), reg("comp"))),
+  perform(list(op("declare_names"), reg("val"), reg("env"))),
       assign("continue", label("print_result")),
       go_to(label("eval_dispatch")),
 
@@ -506,7 +490,7 @@ const eceval_controller =
 "ev_sequence_start",
       assign("unev", list(op("sequence_statements"), reg("comp"))),
       test(list(op("is_empty_sequence"), reg("unev"))),
-      branch(label("ev_empty_sequence")),
+      branch(label("ev_sequence_empty")),
       save("continue"),
 
 "ev_sequence",
@@ -733,10 +717,9 @@ const eceval_operations =
 
       list("lookup_symbol_value" , lookup_symbol_value),
 
-      list("get_current_environment"
-                                 , get_current_environment),
-      list("set_current_environment"
-                                 , set_current_environment),
+      list("get_global_environment"
+                                 , get_global_environment),
+      list("declare_names"       , declare_names),
 
       // Unsorted
       list("is_function_declaration"  , is_function_declaration),
@@ -978,7 +961,7 @@ function factorial (n) {
 }
       </JAVASCRIPT>
       <JAVASCRIPT_OUTPUT>
-total pushes = 4 
+total pushes = 3 
 maximum depth = 3
 EC-evaluate value:
 undefined
@@ -992,7 +975,7 @@ EC-evaluate input:
 factorial(5);
       </JAVASCRIPT>
       <JAVASCRIPT_OUTPUT>
-total pushes = 151 
+total pushes = 144 
 maximum depth = 28
 EC-evaluate value:
 120
