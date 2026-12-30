@@ -82,7 +82,7 @@ A push to `main` runs `.github/workflows/deploy-pages.yml`, which publishes `doc
 
 ### Publishing more of SICPy
 
-The site has the first chapters of SICPy only. `SICP_PUBLISHED_CHAPTERS` in the deploy workflow sets how many; raise it when the next chapter is ready. It applies to every output, and unset means all chapters, so local builds are complete. Single sections are held back in `pythonHeldBackSections` in `javascript/editions.ts`.
+The site has the first chapters of SICPy only. `SICP_PUBLISHED_CHAPTERS` in the deploy workflow sets how many; raise it when the next chapter is ready. It applies to every output, and unset means all chapters, so local builds are complete.
 
 ## Comparing the Scheme edition with a reference
 

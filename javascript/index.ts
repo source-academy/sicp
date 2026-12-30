@@ -45,11 +45,7 @@ import { setupSnippetsJson } from "./processingFunctions/processSnippetJson.js";
 import { createTocJson } from "./generateTocJson.js";
 import { setupReferencesJson } from "./processingFunctions/processReferenceJson.js";
 import { createMain } from "./commands/utils.js";
-import {
-  getEdition,
-  getPublishedChapterCount,
-  isHeldBackSection
-} from "./editions.js";
+import { getEdition, getPublishedChapterCount } from "./editions.js";
 import type { WriteBuffer } from "./types.js";
 
 export let parseType;
@@ -70,9 +66,6 @@ const inputDir = path.join(__dirname, "..", edition.inputDirName);
 const isPythonEdition = edition.language.key === "py";
 const pythonExcludedFrontmatter =
   /(02foreword02|03prefaces03|04acknowledgements04)/;
-
-const heldBackSection = (filepath: string, file: string): boolean =>
-  isHeldBackSection(path.join(filepath, file));
 
 // Chapters beyond this cutoff (see getPublishedChapterCount) are skipped
 // wholesale below, for every build target that walks this tree (web, json,
@@ -273,15 +266,13 @@ async function recursiveTranslateXml(filepath, option) {
     if (file.match(/\.xml$/)) {
       // console.log(file + " being processed");
       if (
-        heldBackSection(filepath, file) ||
-        ((parseType == "web" || parseType == "json" || parseType == "md") &&
-          (file.match(/indexpreface/) ||
-            (isPythonEdition && file.match(pythonExcludedFrontmatter))))
+        (parseType == "web" || parseType == "json" || parseType == "md") &&
+        (file.match(/indexpreface/) ||
+          (isPythonEdition && file.match(pythonExcludedFrontmatter)))
       ) {
         // remove index section (and, in the Python edition, the
         // JavaScript-edition foreword/preface/acknowledgments) from the
-        // web textbook, plus any section held back via
-        // pythonHeldBackSections
+        // web textbook
       } else {
         if (option == "generateTOC") {
           allFilepath.push(
