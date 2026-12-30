@@ -532,7 +532,34 @@
     at a specified lexical address.
     <LABEL NAME="ex:lexical-address-start"/>
     <LABEL NAME="ex:lexical-address-lookup"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A lexical address is a list of a frame number and a displacement:
+      <SNIPPET>
+        <SCHEME>
+(define (address-frame address env)
+  (define (walk n env)
+    (if (= n 0)
+        (first-frame env)
+        (walk (- n 1) (enclosing-environment env))))
+  (walk (car address) env))
+
+(define (lexical-address-lookup address env)
+  (let ((value (list-ref (frame-values (address-frame address env))
+                         (cadr address))))
+    (if (eq? value '*unassigned*)
+        (error "Unassigned variable" address)
+        value)))
+
+(define (lexical-address-set! address value env)
+  (set-car! (list-tail (frame-values (address-frame address env))
+                       (cadr address))
+            value))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Modify the compiler to maintain the
@@ -549,7 +576,39 @@
       </JAVASCRIPT>
     </SPLITINLINE>
     <LABEL NAME="ex:5_43"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SCHEMEINLINE>compile</SCHEMEINLINE> and the code generators get an additional parameter <SCHEMEINLINE>cenv</SCHEMEINLINE>, a list of frames, each of which is a list of variables. Most of them only pass it on, for example
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (compile exp target linkage cenv)
+  (cond ...
+        ((if? exp) (compile-if exp target linkage cenv))
+        ((lambda? exp) (compile-lambda exp target linkage cenv))
+        ...))
+        </SCHEME>
+      </SNIPPET>
+      It is extended in <SCHEMEINLINE>compile-lambda-body</SCHEMEINLINE>:
+      <SNIPPET>
+        <SCHEME>
+(define (compile-lambda-body exp proc-entry cenv)
+  (let ((formals (lambda-parameters exp)))
+    (append-instruction-sequences
+     (make-instruction-sequence '(env proc argl) '(env)
+      `(,proc-entry
+        (assign env (op compiled-procedure-env) (reg proc))
+        (assign env
+                (op extend-environment)
+                (const ,formals)
+                (reg argl)
+                (reg env))))
+     (compile-sequence (lambda-body exp) 'val 'return
+                       (cons formals cenv)))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Write a
@@ -648,7 +707,27 @@ find_symbol("w", list(list("y", "z"),
       </JAVASCRIPT_OUTPUT>
     </SNIPPET>
     <LABEL NAME="ex:find-variable"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SNIPPET>
+        <SCHEME>
+(define (find-variable variable cenv)
+  (define (search-frames frames frame-number)
+    (define (scan variables displacement)
+      (cond ((null? variables)
+             (search-frames (cdr frames) (+ frame-number 1)))
+            ((eq? variable (car variables))
+             (list frame-number displacement))
+            (else (scan (cdr variables) (+ displacement 1)))))
+    (if (null? frames)
+        'not-found
+        (scan (car frames) 0)))
+  (search-frames cenv 0))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Using
@@ -719,7 +798,47 @@ find_symbol("w", list(list("y", "z"),
     </SPLITINLINE>
     combination at the beginning of this section.
     <LABEL NAME="ex:impl-lex-addr"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A variable that is not found in the compile-time environment is looked up in the global environment, which we obtain with the operation <SCHEMEINLINE>get-global-environment</SCHEMEINLINE>:
+      <SNIPPET>
+        <SCHEME>
+(define (compile-variable exp target linkage cenv)
+  (let ((address (find-variable exp cenv)))
+    (end-with-linkage linkage
+     (if (eq? address 'not-found)
+         (make-instruction-sequence '() (list target)
+          `((assign ,target (op get-global-environment))
+            (assign ,target
+                    (op lookup-variable-value)
+                    (const ,exp)
+                    (reg ,target))))
+         (make-instruction-sequence '(env) (list target)
+          `((assign ,target
+                    (op lexical-address-lookup)
+                    (const ,address)
+                    (reg env))))))))
+
+(define (compile-assignment exp target linkage cenv)
+  (let* ((var (assignment-variable exp))
+         (address (find-variable var cenv))
+         (get-value-code
+          (compile (assignment-value exp) 'val 'next cenv)))
+    (end-with-linkage linkage
+     (preserving '(env)
+      get-value-code
+      (make-instruction-sequence '(env val) (list target)
+       `(,(if (eq? address 'not-found)
+              `(perform (op set-variable-value!)
+                        (const ,var) (reg val) (reg env))
+              `(perform (op lexical-address-set!)
+                        (const ,address) (reg val) (reg env)))
+         (assign ,target (const ok))))))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <SPLIT>
     <SCHEME>
@@ -743,7 +862,34 @@ find_symbol("w", list(list("y", "z"),
 	procedure
 	body.
 	<LABEL NAME="ex:lexical-address-end"/>
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We transform a body with definitions into an application of a <SCHEMEINLINE>lambda</SCHEMEINLINE> expression that binds the names to <SCHEMEINLINE>*unassigned*</SCHEMEINLINE> and assigns them their values:
+      <SNIPPET>
+        <SCHEME>
+(define (scan-out-defines body)
+  (let ((definitions (filter definition? body)))
+    (if (null? definitions)
+        body
+        (let ((names (map definition-variable definitions)))
+          (list
+           (cons (make-lambda
+                  names
+                  (map (lambda (exp)
+                         (if (definition? exp)
+                             (list 'set!
+                                   (definition-variable exp)
+                                   (definition-value exp))
+                             exp))
+                       body))
+                 (map (lambda (name) ''*unassigned*)
+                      names)))))))
+        </SCHEME>
+      </SNIPPET>
+      <SCHEMEINLINE>compile-lambda-body</SCHEMEINLINE> then compiles <SCHEMEINLINE>(scan-out-defines (lambda-body exp))</SCHEMEINLINE> instead of <SCHEMEINLINE>(lambda-body exp)</SCHEMEINLINE>.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
     <JAVASCRIPT>
       <SHORT_PAGE lines="1"/>
@@ -814,7 +960,21 @@ find_symbol("w", list(list("y", "z"),
 	<SCHEMEINLINE>set!</SCHEMEINLINE>
 	these names.)
 	<LABEL NAME="ex:cte-open-code"/>
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A name is only open-coded if it is not bound in the compile-time environment:
+      <SNIPPET>
+        <SCHEME>
+(define (open-code? exp cenv)
+  (and (pair? exp)
+       (memq (operator exp) '(= * - +))
+       (eq? (find-variable (operator exp) cenv) 'not-found)))
+        </SCHEME>
+      </SNIPPET>
+      <SCHEMEINLINE>compile-open-code</SCHEMEINLINE> also gets the parameter <SCHEMEINLINE>cenv</SCHEMEINLINE> and passes it to <SCHEMEINLINE>compile</SCHEMEINLINE>.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
     <JAVASCRIPT>
       <EXERCISE>

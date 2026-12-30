@@ -765,7 +765,29 @@ const y = list(x, x);
     pointers represent the values of <SCHEMEINLINE>x</SCHEMEINLINE> and
     <SCHEMEINLINE>y</SCHEMEINLINE>?
     <LABEL NAME="ex:5_19"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We assume that the list <SCHEMEINLINE>(list x x)</SCHEMEINLINE> is constructed from the back, as <SCHEMEINLINE>(cons x (cons x '()))</SCHEMEINLINE>. In the box-and-pointer representation, both pairs of <SCHEMEINLINE>y</SCHEMEINLINE> point with their <SCHEMEINLINE>car</SCHEMEINLINE> to the one pair of <SCHEMEINLINE>x</SCHEMEINLINE>:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+y --&gt; [ * | *-]---&gt; [ * | / ]
+        |             |
+        v             |
+x --&gt; [ 1 | 2 ] &lt;-----+
+        </SCHEME>
+      </SNIPPET>
+      With the free pointer initially <SCHEMEINLINE>p1</SCHEMEINLINE>, the memory vectors are:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+index       1     2     3     4
+the-cars    n1    p1    p1
+the-cdrs    n2    e0    p2
+        </SCHEME>
+      </SNIPPET>
+      The value of <SCHEMEINLINE>x</SCHEMEINLINE> is represented by the pointer <SCHEMEINLINE>p1</SCHEMEINLINE>, the value of <SCHEMEINLINE>y</SCHEMEINLINE> by <SCHEMEINLINE>p3</SCHEMEINLINE>, and the final value of <SCHEMEINLINE>free</SCHEMEINLINE> is <SCHEMEINLINE>p4</SCHEMEINLINE>. Here <SCHEMEINLINE>e0</SCHEMEINLINE> is the pointer to the empty list.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     <LABEL NAME="ex:count-leaves-machine"/>
@@ -845,7 +867,77 @@ function count_leaves(tree) {
 	</SNIPPET>
       </LI>
     </OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Both machines use <SCHEMEINLINE>null?</SCHEMEINLINE>, <SCHEMEINLINE>pair?</SCHEMEINLINE>, <SCHEMEINLINE>car</SCHEMEINLINE>, <SCHEMEINLINE>cdr</SCHEMEINLINE> and <SCHEMEINLINE>+</SCHEMEINLINE> as primitive operations. In the recursive version, the count of the <SCHEMEINLINE>car</SCHEMEINLINE> is saved while the <SCHEMEINLINE>cdr</SCHEMEINLINE> is counted:
+      <SNIPPET>
+        <SCHEME>
+(controller
+   (assign continue (label count-done))
+ count-loop
+   (test (op null?) (reg tree))
+   (branch (label null-tree))
+   (test (op pair?) (reg tree))
+   (branch (label pair-tree))
+   (assign val (const 1))
+   (goto (reg continue))
+ null-tree
+   (assign val (const 0))
+   (goto (reg continue))
+ pair-tree
+   (save continue)
+   (save tree)
+   (assign tree (op car) (reg tree))
+   (assign continue (label after-car))
+   (goto (label count-loop))
+ after-car
+   (restore tree)
+   (assign tree (op cdr) (reg tree))
+   (save val)
+   (assign continue (label after-cdr))
+   (goto (label count-loop))
+ after-cdr
+   (assign tree (reg val))
+   (restore val)
+   (assign val (op +) (reg val) (reg tree))
+   (restore continue)
+   (goto (reg continue))
+ count-done)
+        </SCHEME>
+      </SNIPPET>
+      In the version with a counter, the call for the <SCHEMEINLINE>cdr</SCHEMEINLINE> is the last thing to do, so nothing is saved for it:
+      <SNIPPET>
+        <SCHEME>
+(controller
+   (assign n (const 0))
+   (assign continue (label count-done))
+ count-loop
+   (test (op null?) (reg tree))
+   (branch (label null-tree))
+   (test (op pair?) (reg tree))
+   (branch (label pair-tree))
+   (assign val (op +) (reg n) (const 1))
+   (goto (reg continue))
+ null-tree
+   (assign val (reg n))
+   (goto (reg continue))
+ pair-tree
+   (save continue)
+   (save tree)
+   (assign tree (op car) (reg tree))
+   (assign continue (label after-car))
+   (goto (label count-loop))
+ after-car
+   (restore tree)
+   (restore continue)
+   (assign tree (op cdr) (reg tree))
+   (assign n (reg val))
+   (goto (label count-loop))
+ count-done)
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Exercise<SPACE/><REF NAME="ex:append"/> of
@@ -878,7 +970,50 @@ function count_leaves(tree) {
     Assume that the list-structure memory operations are
     available as primitive operations.
     <LABEL NAME="ex:5_21"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      The machine for <SCHEMEINLINE>append</SCHEMEINLINE> takes <SCHEMEINLINE>x</SCHEMEINLINE> and <SCHEMEINLINE>y</SCHEMEINLINE> and leaves the result in <SCHEMEINLINE>val</SCHEMEINLINE>:
+      <SNIPPET>
+        <SCHEME>
+(controller
+   (assign continue (label append-done))
+ append-loop
+   (test (op null?) (reg x))
+   (branch (label null-x))
+   (save continue)
+   (save x)
+   (assign x (op cdr) (reg x))
+   (assign continue (label after-append))
+   (goto (label append-loop))
+ after-append
+   (restore x)
+   (restore continue)
+   (assign x (op car) (reg x))
+   (assign val (op cons) (reg x) (reg val))
+   (goto (reg continue))
+ null-x
+   (assign val (reg y))
+   (goto (reg continue))
+ append-done)
+        </SCHEME>
+      </SNIPPET>
+      The machine for <SCHEMEINLINE>append!</SCHEMEINLINE> needs no stack. It finds the last pair of <SCHEMEINLINE>x</SCHEMEINLINE> and changes its <SCHEMEINLINE>cdr</SCHEMEINLINE>, and the result is in <SCHEMEINLINE>x</SCHEMEINLINE>:
+      <SNIPPET>
+        <SCHEME>
+(controller
+   (assign last (reg x))
+ find-last
+   (assign temp (op cdr) (reg last))
+   (test (op null?) (reg temp))
+   (branch (label splice))
+   (assign last (reg temp))
+   (goto (label find-last))
+ splice
+   (perform (op set-cdr!) (reg last) (reg y)))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>pair(s)<SUBINDEX>represented using vectors<CLOSE/></SUBINDEX></INDEX>
   <INDEX>list structure<SUBINDEX>represented using vectors<CLOSE/></SUBINDEX></INDEX>

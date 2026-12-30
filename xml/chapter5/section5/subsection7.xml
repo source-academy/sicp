@@ -1266,7 +1266,22 @@ EC-evaluate value:
 	hand-tailored version?
       </LI>
     </OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      a. For <EM>n</EM> = 2, 3, 4, 5, the compiled <SCHEMEINLINE>factorial</SCHEMEINLINE> makes 13, 19, 25, 31 pushes, with maximum depths 5, 8, 11, 14. The special-purpose machine makes 2, 4, 6, 8 pushes with the same maximum depths.
+      <SNIPPET EVAL="no">
+        <SCHEME>
+                  maximum depth   number of pushes
+interpreted       5n + 3          32n - 16
+compiled          3n - 1          6n + 1
+special-purpose   2n - 2          2n - 2
+        </SCHEME>
+      </SNIPPET>
+      For large <EM>n</EM>, the ratios of compiled to interpreted code are 3/5 for the depth and 6/32, about 0.19, for the pushes. The ratios of the special-purpose machine to the interpreter are 2/5 and 2/32, about 0.06.<P/>
+b. The compiler could open-code the primitive operations (exercise <REF NAME="ex:open-code"/>), use lexical addresses, keep values in registers instead of environments, and recognize that a recursive call refers to the procedure being compiled, so that it can jump to its entry point without looking up the procedure and testing its type.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Carry out an analysis like the one in
@@ -1300,7 +1315,20 @@ function fib(n) {
     approach a limiting value that is independent of
     <LATEXINLINE>$n$</LATEXINLINE>.
     <LABEL NAME="ex:measure-fib-ratio"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+                  maximum depth   number of pushes
+interpreted       5n + 3          56 Fib(n+1) - 40
+compiled          3n - 1          10 Fib(n+1) - 3
+special-purpose   2n - 2          4 Fib(n+1) - 4
+        </SCHEME>
+      </SNIPPET>
+      For large <EM>n</EM>, compiled code needs about 10/56, or 0.18, of the pushes of the interpreter and 3/5 of its stack depth. The special-purpose machine needs about 4/56, or 0.07, of the pushes and 2/5 of the depth.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     This section described how to modify the explicit-control evaluator so
@@ -1441,7 +1469,71 @@ $\texttt{ }\texttt{ }$assign("compapp", label("compound_apply")),
       </JAVASCRIPT>
     </SPLITINLINE>
     <LABEL NAME="ex:compiled-call-interpreted"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SCHEMEINLINE>compile-procedure-call</SCHEMEINLINE> gets a third branch for compound procedures. The evaluator's <SCHEMEINLINE>compound-apply</SCHEMEINLINE> expects the return address on the stack, so the code saves <SCHEMEINLINE>continue</SCHEMEINLINE> before it jumps there:
+      <SNIPPET>
+        <SCHEME>
+(define (compile-procedure-call target linkage)
+  (let ((primitive-branch (make-label 'primitive-branch))
+        (compound-branch (make-label 'compound-branch))
+        (compiled-branch (make-label 'compiled-branch))
+        (after-call (make-label 'after-call)))
+    (let ((compiled-linkage
+           (if (eq? linkage 'next) after-call linkage)))
+      (append-instruction-sequences
+       (make-instruction-sequence '(proc) '()
+        `((test (op primitive-procedure?) (reg proc))
+          (branch (label ,primitive-branch))
+          (test (op compound-procedure?) (reg proc))
+          (branch (label ,compound-branch))))
+       (parallel-instruction-sequences
+        (append-instruction-sequences
+         compiled-branch
+         (compile-proc-appl target compiled-linkage))
+        (parallel-instruction-sequences
+         (append-instruction-sequences
+          compound-branch
+          (compile-compound-appl target compiled-linkage))
+         (append-instruction-sequences
+          primitive-branch
+          (end-with-linkage linkage
+           (make-instruction-sequence '(proc argl)
+                                      (list target)
+            `((assign ,target
+                      (op apply-primitive-procedure)
+                      (reg proc)
+                      (reg argl))))))))
+       after-call))))
+
+(define (compile-compound-appl target linkage)
+  (cond ((and (eq? target 'val) (not (eq? linkage 'return)))
+         (make-instruction-sequence '(proc) all-regs
+          `((assign continue (label ,linkage))
+            (save continue)
+            (goto (reg compapp)))))
+        ((and (not (eq? target 'val))
+              (not (eq? linkage 'return)))
+         (let ((proc-return (make-label 'proc-return)))
+           (make-instruction-sequence '(proc) all-regs
+            `((assign continue (label ,proc-return))
+              (save continue)
+              (goto (reg compapp))
+              ,proc-return
+              (assign ,target (reg val))
+              (goto (label ,linkage))))))
+        ((and (eq? target 'val) (eq? linkage 'return))
+         (make-instruction-sequence '(proc continue) all-regs
+          '((save continue)
+            (goto (reg compapp)))))
+        (else
+         (error "return linkage, target not val - - COMPILE"
+                target))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     The
@@ -1517,7 +1609,33 @@ EC-Eval value:
       </JAVASCRIPT_OUTPUT>
     </SNIPPET>
     <LABEL NAME="ex:5_51"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      The compiled code for the expression is assembled into the evaluator machine and executed like a subroutine: compiled with linkage <SCHEMEINLINE>return</SCHEMEINLINE>, it runs in the environment in <SCHEMEINLINE>env</SCHEMEINLINE> and returns to the label in <SCHEMEINLINE>continue</SCHEMEINLINE>.
+      <SNIPPET>
+        <SCHEME>
+(define (compile-and-run? exp)
+  (tagged-list? exp 'compile-and-run))
+
+(define (compile-and-assemble expression)
+  (assemble (statements (compile expression 'val 'return))
+            eceval))
+
+(define (compile-and-run-expression exp)
+  (text-of-quotation (cadr exp)))
+        </SCHEME>
+      </SNIPPET>
+      <SCHEMEINLINE>eval-dispatch</SCHEMEINLINE> gets a test for <SCHEMEINLINE>compile-and-run?</SCHEMEINLINE> before the test for applications, which branches to
+      <SNIPPET>
+        <SCHEME>
+ev-compile-and-run
+  (assign val (op compile-and-run-expression) (reg exp))
+  (assign val (op compile-and-assemble) (reg val))
+  (goto (reg val))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     As an alternative to using the explicit-control evaluator<APOS/>s
@@ -1551,7 +1669,29 @@ EC-Eval value:
     <SCHEMEINLINE>assemble</SCHEMEINLINE> as <QUOTE>register-machine
     operations.</QUOTE>
     <LABEL NAME="ex:read-compile-execute"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      With <SCHEMEINLINE>compile-and-assemble</SCHEMEINLINE> of exercise <REF NAME="ex:5_51"/> as an operation, the machine needs only the following controller, in addition to the code that compiled procedures rely on:
+      <SNIPPET>
+        <SCHEME>
+read-compile-execute-print-loop
+  (perform (op initialize-stack))
+  (perform
+   (op prompt-for-input) (const ";;; RCEP input:"))
+  (assign exp (op read))
+  (assign val (op compile-and-assemble) (reg exp))
+  (assign env (op get-global-environment))
+  (assign continue (label print-result))
+  (goto (reg val))
+print-result
+  (perform (op announce-output) (const ";;; RCEP value:"))
+  (perform (op user-print) (reg val))
+  (goto (label read-compile-execute-print-loop))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Use the compiler to compile the
@@ -1578,7 +1718,31 @@ EC-Eval value:
     levels of interpretation, but getting all the details to work is an
     instructive exercise.
     <LABEL NAME="ex:5_53"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We put the definitions of the evaluator of section <REF NAME="sec:mc-eval"/>, together with the call <SCHEMEINLINE>(driver-loop)</SCHEMEINLINE>, into a <SCHEMEINLINE>begin</SCHEMEINLINE>, and pass it to <SCHEMEINLINE>compile-and-go</SCHEMEINLINE>. A few things need attention:<P/>
+The evaluator uses <SCHEMEINLINE>let</SCHEMEINLINE>, so the compiler needs a clause <SCHEMEINLINE>((let? exp) (compile (let->combination exp) target linkage))</SCHEMEINLINE>.<P/>
+<SCHEMEINLINE>map</SCHEMEINLINE> takes a procedure as argument, so it cannot be a primitive of the machine that applies compiled procedures. We define it in the program:
+      <SNIPPET>
+        <SCHEME>
+(define (map proc items)
+  (if (null? items)
+      '()
+      (cons (proc (car items))
+            (map proc (cdr items)))))
+        </SCHEME>
+      </SNIPPET>
+      The names <SCHEMEINLINE>eval</SCHEMEINLINE> and <SCHEMEINLINE>apply</SCHEMEINLINE> now refer to the procedures of the evaluator. The global environment of the machine must therefore provide <SCHEMEINLINE>apply-in-underlying-scheme</SCHEMEINLINE> as a primitive, along with the other procedures that the evaluator uses, such as <SCHEMEINLINE>read</SCHEMEINLINE>, <SCHEMEINLINE>display</SCHEMEINLINE>, <SCHEMEINLINE>list</SCHEMEINLINE>, <SCHEMEINLINE>set-car!</SCHEMEINLINE>, <SCHEMEINLINE>symbol?</SCHEMEINLINE> and <SCHEMEINLINE>error</SCHEMEINLINE>.<P/>
+When the compiled program evaluates <SCHEMEINLINE>car</SCHEMEINLINE> to build its table of primitive procedures, it gets the machine's representation of that primitive, not the underlying procedure. <SCHEMEINLINE>apply-in-underlying-scheme</SCHEMEINLINE> therefore has to take the implementation out of it:
+      <SNIPPET>
+        <SCHEME>
+(define (apply-in-underlying-scheme proc args)
+  (apply (primitive-implementation proc) args))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Develop a rudimentary implementation of
@@ -1594,7 +1758,12 @@ EC-Eval value:
     provide appropriate storage-allocation routines and other runtime
     support.
     <LABEL NAME="ex:interp-in-C"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The translation of the evaluator is direct: the registers become global variables, each label becomes a case of a <SCHEMEINLINE>switch</SCHEMEINLINE> (or a function that returns the next one, so that the C stack does not grow), <SCHEMEINLINE>continue</SCHEMEINLINE> holds such a case, and <SCHEMEINLINE>save</SCHEMEINLINE> and <SCHEMEINLINE>restore</SCHEMEINLINE> operate on an array. Most of the work is in the runtime support: a representation of typed data, a reader and a printer, the primitives, and a garbage collector as described in section <REF NAME="sec:storage-allocation"/>, for which the registers and the stack are the roots. GitHub user <LINK address="https://github.com/hjcapple/reading-sicp/tree/master/chapter_5/exercise_5_51">hjcapple</LINK> has written such an implementation in C.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     As a counterpoint to exercise<SPACE/><REF NAME="ex:interp-in-C"/>, modify
@@ -1615,7 +1784,12 @@ EC-Eval value:
     </SPLITINLINE>  
     interpreter written in C.
     <LABEL NAME="ex:compiler-in-C"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The compiler can keep its structure and produce C statements instead of register-machine instructions: a label becomes a case of a <SCHEMEINLINE>switch</SCHEMEINLINE> or a function, <SCHEMEINLINE>assign</SCHEMEINLINE> becomes an assignment, <SCHEMEINLINE>test</SCHEMEINLINE> and <SCHEMEINLINE>branch</SCHEMEINLINE> become an <SCHEMEINLINE>if</SCHEMEINLINE>, and the operations become calls to functions of the runtime support of exercise <REF NAME="ex:interp-in-C"/>. Constants such as symbols and quoted lists have to be constructed by the generated program before it starts. GitHub user <LINK address="https://github.com/hjcapple/reading-sicp/tree/master/chapter_5/exercise_5_52">hjcapple</LINK> has written such a compiler and applied it to the metacircular evaluator.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>compiler for JavaScript<SUBINDEX>interfacing to evaluator<CLOSE/></SUBINDEX></INDEX>
   <INDEX>compiler for JavaScript<SUBINDEX>running compiled code<CLOSE/></SUBINDEX></INDEX>

@@ -1067,7 +1067,14 @@ function factorial(n) {
 	and is thus determined by two constants.
       </LI>
     </OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      For <EM>n</EM> = 1, 2, 3, 4, 5, the numbers of pushes are 64, 99, 134, 169, 204, and the maximum depth is always 10.<P/>
+a. The maximum depth is 10, independent of <EM>n</EM>.<P/>
+b. The number of pushes grows by 35 with each step of <EM>n</EM>, so it is 35<EM>n</EM> + 29.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <SHORT_PAGE lines="2"/>
   <EXERCISE>
@@ -1130,7 +1137,19 @@ function factorial(n) {
     The maximum depth is a measure of the amount of space used by the
     evaluator in carrying out the computation, and the number of pushes
     correlates well with the time required.
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      For <EM>n</EM> = 1, 2, 3, 4, 5, the numbers of pushes are 16, 48, 80, 112, 144, and the maximum depths are 8, 13, 18, 23, 28. Therefore:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+                       maximum depth   number of pushes
+recursive factorial    5n + 3          32n - 16
+iterative factorial    10              35n + 29
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
       
   <EXERCISE>
     Modify the definition of the evaluator by changing
@@ -1155,7 +1174,20 @@ function factorial(n) {
     </SPLITINLINE>
     now require space that grows linearly with their input.
     <LABEL NAME="ex:5_29"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      With the <SCHEMEINLINE>eval-sequence</SCHEMEINLINE> that is not tail recursive, we measure:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+                       maximum depth   number of pushes
+recursive factorial    8n + 3          34n - 16
+iterative factorial    3n + 14         37n + 33
+        </SCHEME>
+      </SNIPPET>
+      The maximum depth now grows linearly with <EM>n</EM> for the iterative procedure too.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Monitor the stack operations in the tree-recursive
@@ -1206,7 +1238,14 @@ function fib(n) {
       </LI>
     </OL>
     <LABEL NAME="ex:rec-fib"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      For <EM>n</EM> = 2, 3, 4, 5, 6, the numbers of pushes are 72, 128, 240, 408, 688, and the maximum depths are 13, 18, 23, 28, 33.<P/>
+a. The maximum depth is 5<EM>n</EM> + 3.<P/>
+b. Computing Fib(<EM>n</EM>) consists of computing Fib(<EM>n</EM> - 1) and Fib(<EM>n</EM> - 2) and a constant amount of work, so <EM>S</EM>(<EM>n</EM>) = <EM>S</EM>(<EM>n</EM> - 1) + <EM>S</EM>(<EM>n</EM> - 2) + <EM>k</EM>. From the measurements, <EM>k</EM> = 40. If <EM>S</EM>(<EM>n</EM>) = <EM>a</EM> Fib(<EM>n</EM> + 1) + <EM>b</EM>, the recurrence requires <EM>b</EM> = 2<EM>b</EM> + 40, so <EM>b</EM> = -40, and <EM>S</EM>(2) = 72 then gives <EM>a</EM> = 56. Therefore <EM>S</EM>(<EM>n</EM>) = 56 Fib(<EM>n</EM> + 1) - 40.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>explicit-control evaluator for JavaScript<SUBINDEX>monitoring performance (stack use)<CLOSE/></SUBINDEX></INDEX>
 
@@ -1349,7 +1388,86 @@ function fib(n) {
 	This is a major project.
       </LI>
     </OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      a. A condition code must be different from all values that a program can compute. We tag it with a pair that no program has access to:
+      <SNIPPET>
+        <SCHEME>
+(define error-tag (list 'error))
+(define (error-code message) (cons error-tag message))
+(define (error-code? x) (and (pair? x) (eq? (car x) error-tag)))
+(define (error-message x) (cdr x))
+
+(define (lookup-variable-value var env)
+  (define (env-loop env)
+    (define (scan vars vals)
+      (cond ((null? vars)
+             (env-loop (enclosing-environment env)))
+            ((eq? var (car vars)) (car vals))
+            (else (scan (cdr vars) (cdr vals)))))
+    (if (eq? env the-empty-environment)
+        (error-code (list 'unbound-variable var))
+        (let ((frame (first-frame env)))
+          (scan (frame-variables frame)
+                (frame-values frame)))))
+  (env-loop env))
+        </SCHEME>
+      </SNIPPET>
+      In the same way, <SCHEMEINLINE>set-variable-value!</SCHEMEINLINE> and <SCHEMEINLINE>extend-environment</SCHEMEINLINE> (for too few or too many arguments) return a condition code instead of calling <SCHEMEINLINE>error</SCHEMEINLINE>. The controller tests the result after each of these operations, for example:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+ev-variable
+  (assign val (op lookup-variable-value) (reg exp) (reg env))
+  (test (op error-code?) (reg val))
+  (branch (label signal-condition))
+  (goto (reg continue))
+...
+signal-condition
+  (assign val (op error-message) (reg val))
+  (goto (label signal-error))
+        </SCHEME>
+      </SNIPPET>
+      b. We wrap each primitive procedure that can fail in a test of its arguments:
+      <SNIPPET>
+        <SCHEME>
+(define (checked ok? proc name)
+  (lambda args
+    (if (ok? args)
+        (apply proc args)
+        (error-code (list 'bad-arguments name args)))))
+
+(define (one-pair? args)
+  (and (= (length args) 1) (pair? (car args))))
+
+(define (all-numbers? args)
+  (cond ((null? args) true)
+        ((number? (car args)) (all-numbers? (cdr args)))
+        (else false)))
+
+(define (nonzero-divisor? args)
+  (and (= (length args) 2)
+       (all-numbers? args)
+       (not (= (cadr args) 0))))
+
+(define safe-car (checked one-pair? car 'car))
+(define safe-cdr (checked one-pair? cdr 'cdr))
+(define safe-divide (checked nonzero-divisor? / '/))
+        </SCHEME>
+      </SNIPPET>
+      The other primitives are treated likewise. <SCHEMEINLINE>primitive-apply</SCHEMEINLINE> tests for a condition code:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+primitive-apply
+  (assign val (op apply-primitive-procedure) (reg proc) (reg argl))
+  (test (op error-code?) (reg val))
+  (branch (label signal-condition))
+  (restore continue)
+  (goto (reg continue))
+        </SCHEME>
+      </SNIPPET>
+      The driver loop initializes the stack, so what is left on it after an error does no harm.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>explicit-control evaluator for JavaScript<CLOSE/></INDEX>
   
