@@ -41,6 +41,7 @@ import {
 import { testIndexSearch } from "./searchTest.js";
 import { parseXmlJson } from "./parseXmlJson.js";
 import { writeSearchData } from "./search.js";
+import { selectIndex } from "./selectIndex.js";
 import { setupSnippetsJson } from "./processingFunctions/processSnippetJson.js";
 import { createTocJson } from "./generateTocJson.js";
 import { setupReferencesJson } from "./processingFunctions/processReferenceJson.js";
@@ -119,6 +120,7 @@ async function translateXml(filepath, filename, option) {
   //   return;
   // }
   const doc = new dom().parseFromString(data);
+  selectIndex(doc, edition.language.key);
   resolveReferences?.(doc);
   const writeTo = [];
 
