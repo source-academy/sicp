@@ -1,4 +1,5 @@
 import { recursiveProcessTextJson } from "../parseXmlJson";
+import { getSolution } from "../getSolution";
 import { missingExerciseWarning } from "./warnings.js";
 import { referenceStore } from "./processReferenceJson";
 
@@ -16,7 +17,7 @@ let unlabeledEx = 0;
 const processExerciseJson = (node, obj) => {
   const label = node.getElementsByTagName("LABEL")[0];
   let labelName = "";
-  const solution = node.getElementsByTagName("SOLUTION")[0];
+  const solution = getSolution(node);
 
   if (!label) {
     unlabeledEx++;
