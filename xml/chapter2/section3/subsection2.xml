@@ -1009,7 +1009,7 @@ list("+", list("*", "x", "y"), list("*", "y", list("+", "x", 3)))
     to denote exponentiation.) Build in the rules that anything raised to the
     power 0 is 1 and anything raised to the power 1 is the thing itself.
     <LABEL NAME="ex:deriv-exponentiation"/>
-    <SOLUTION>
+    <SOLUTION><SPLIT><JAVASCRIPT>
       <SNIPPET>
 	<NAME>deriv_expo</NAME>
         <REQUIRES>is_variable</REQUIRES>
@@ -1068,7 +1068,47 @@ function deriv(exp, variable) {
 	<SCHEME>
 	</SCHEME>
       </SNIPPET>
-    </SOLUTION>
+    </JAVASCRIPT><SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SNIPPET>
+        <SCHEME>
+(define (deriv exp var)
+  (cond ((number? exp) 0)
+        ((variable? exp)
+         (if (same-variable? exp var) 1 0))
+        ((sum? exp)
+         (make-sum (deriv (addend exp) var)
+                   (deriv (augend exp) var)))
+        ((product? exp)
+         (make-sum
+          (make-product (multiplier exp)
+                        (deriv (multiplicand exp) var))
+          (make-product (deriv (multiplier exp) var)
+                        (multiplicand exp))))
+        ((exponentiation? exp)
+         (make-product
+          (make-product (exponent exp)
+                        (make-exponentiation
+                         (base exp)
+                         (make-sum (exponent exp) -1)))
+          (deriv (base exp) var)))
+        (else
+         (error "unknown expression type -- DERIV" exp))))
+
+(define (exponentiation? x)
+  (and (pair? x) (eq? (car x) '**)))
+
+(define (base e) (cadr e))
+
+(define (exponent e) (caddr e))
+
+(define (make-exponentiation b e)
+  (cond ((=number? e 0) 1)
+        ((=number? e 1) b)
+        (else (list '** b e))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME></SPLIT></SOLUTION>
     <SNIPPET HIDE="yes">
       <NAME>example_deriv_expo</NAME>
       <JAVASCRIPT>
@@ -1349,7 +1389,7 @@ list("x", "+", 3, "*", list("x", "+", "y", "+", 2))
 	this notation such that our derivative program still works?
       </LI>
     </OL>
-    <SOLUTION>
+    <SOLUTION><SPLIT><JAVASCRIPT>
       <OL>
 	<LI>
 	  <SNIPPET>
@@ -1532,7 +1572,78 @@ deriv(list("x", "*", 4), "x");
 	  </SNIPPET>
 	</LI>
       </OL>
-    </SOLUTION>
+    </JAVASCRIPT><SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      a. Only the constructors, predicates, and selectors for sums and products need to change:
+      <SNIPPET>
+        <SCHEME>
+(define (make-sum a1 a2)
+  (cond ((=number? a1 0) a2)
+        ((=number? a2 0) a1)
+        ((and (number? a1) (number? a2)) (+ a1 a2))
+        (else (list a1 '+ a2))))
+
+(define (make-product m1 m2)
+  (cond ((or (=number? m1 0) (=number? m2 0)) 0)
+        ((=number? m1 1) m2)
+        ((=number? m2 1) m1)
+        ((and (number? m1) (number? m2)) (* m1 m2))
+        (else (list m1 '* m2))))
+
+(define (sum? x)
+  (and (pair? x) (eq? (cadr x) '+)))
+
+(define (addend s) (car s))
+
+(define (augend s) (caddr s))
+
+(define (product? x)
+  (and (pair? x) (eq? (cadr x) '*)))
+
+(define (multiplier p) (car p))
+
+(define (multiplicand p) (caddr p))
+        </SCHEME>
+      </SNIPPET>
+      b. An expression is a sum if it has a <SCHEMEINLINE>+</SCHEMEINLINE> at the top level, because addition binds less tightly than multiplication. Otherwise, it is a product if it has a <SCHEMEINLINE>*</SCHEMEINLINE>. The operands are the parts before and after the operator, and a list with a single element stands for that element. The constructors are those of part a, and <SCHEMEINLINE>deriv</SCHEMEINLINE> need not change.
+      <SNIPPET>
+        <SCHEME>
+(define (operation s)
+  (cond ((memq '+ s) '+)
+        ((memq '* s) '*)
+        (else 'unknown)))
+
+(define (take-until symbol items)
+  (cond ((null? items) nil)
+        ((eq? (car items) symbol) nil)
+        (else (cons (car items)
+                    (take-until symbol (cdr items))))))
+
+(define (simplify items)
+  (if (and (pair? items) (null? (cdr items)))
+      (simplify (car items))
+      items))
+
+(define (sum? x)
+  (and (pair? x) (eq? (operation x) '+)))
+
+(define (addend s)
+  (simplify (take-until '+ s)))
+
+(define (augend s)
+  (simplify (cdr (memq '+ s))))
+
+(define (product? x)
+  (and (pair? x) (eq? (operation x) '*)))
+
+(define (multiplier p)
+  (simplify (take-until '* p)))
+
+(define (multiplicand p)
+  (simplify (cdr (memq '* p))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME></SPLIT></SOLUTION>
     <LABEL NAME="ex:2_58"/>
   </EXERCISE>
   <INDEX>algebraic expression<SUBINDEX>representing<CLOSE/></SUBINDEX></INDEX>

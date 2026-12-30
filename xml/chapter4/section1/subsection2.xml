@@ -1936,7 +1936,20 @@ function operator_combination_to_application(component) {
 	    <SCHEMEINLINE>(call + 1 2)</SCHEMEINLINE>.
 	  </LI>
 	</OL>
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      a. The predicate <SCHEMEINLINE>application?</SCHEMEINLINE> holds for every pair. If it comes before the clauses for the special forms, expressions such as <SCHEMEINLINE>(define x 3)</SCHEMEINLINE> are treated as procedure applications: the evaluator looks up the variable <SCHEMEINLINE>define</SCHEMEINLINE>, which is unbound, and signals an error.<P/>
+b. When applications start with <SCHEMEINLINE>call</SCHEMEINLINE>, they can be recognized by their tag, so the clause may come first:
+      <SNIPPET>
+        <SCHEME>
+(define (application? exp) (tagged-list? exp 'call))
+(define (operator exp) (cadr exp))
+(define (operands exp) (cddr exp))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
     <JAVASCRIPT>
       <EXERCISE>
@@ -2002,7 +2015,42 @@ function operator_combination_to_application(component) {
 	type of the expression, as is appropriate for the syntax implemented in
 	this section.)
 	<LABEL NAME="ex:data-directed-eval_scheme"/>
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The variables and the self-evaluating expressions have no type tag, so they remain explicit clauses. Every other special form is entered in the table under the symbol at its head, and a pair whose head is not in the table is an application. As in the data-directed differentiation program, a new form can be added without changing <SCHEMEINLINE>eval</SCHEMEINLINE>. Unlike there, a clause remains for the applications, which have no tag of their own.
+      <SNIPPET>
+        <SCHEME>
+(define (eval exp env)
+  (cond ((self-evaluating? exp) exp)
+        ((variable? exp) (lookup-variable-value exp env))
+        ((and (pair? exp) (get 'eval (car exp)))
+         ((get 'eval (car exp)) exp env))
+        ((application? exp)
+         (apply (eval (operator exp) env)
+                (list-of-values (operands exp) env)))
+        (else
+         (error "Unknown expression type - - EVAL" exp))))
+
+(define (install-eval-package)
+  (put 'eval 'quote (lambda (exp env) (text-of-quotation exp)))
+  (put 'eval 'set! eval-assignment)
+  (put 'eval 'define eval-definition)
+  (put 'eval 'if eval-if)
+  (put 'eval 'lambda
+       (lambda (exp env)
+         (make-procedure (lambda-parameters exp)
+                         (lambda-body exp)
+                         env)))
+  (put 'eval 'begin
+       (lambda (exp env)
+         (eval-sequence (begin-actions exp) env)))
+  (put 'eval 'cond (lambda (exp env) (eval (cond-&gt;if exp) env)))
+  'done)
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
     <JAVASCRIPT>
       <EXERCISE>
@@ -2258,7 +2306,40 @@ display(logical_comp_decl_to_conditional_expr_decl(parse("(a &amp;&amp; !b) || (
         </OL>
       </JAVASCRIPT>
     </SPLIT>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      Transforming such a clause into an <SCHEMEINLINE>if</SCHEMEINLINE> would evaluate the test twice, once as the predicate and once as the argument of the recipient. We therefore evaluate <SCHEMEINLINE>cond</SCHEMEINLINE> directly, and keep the value of the test:
+      <SNIPPET>
+        <SCHEME>
+(define (arrow-clause? clause)
+  (eq? (cadr clause) '=&gt;))
+
+(define (eval-cond-clauses clauses env)
+  (if (null? clauses)
+      false
+      (let ((first (car clauses))
+            (rest (cdr clauses)))
+        (if (cond-else-clause? first)
+            (if (null? rest)
+                (eval-sequence (cond-actions first) env)
+                (error "ELSE clause isn't last - - EVAL-COND"
+                       clauses))
+            (let ((value (eval (cond-predicate first) env)))
+              (cond ((not (true? value))
+                     (eval-cond-clauses rest env))
+                    ((arrow-clause? first)
+                     (apply (eval (caddr first) env) (list value)))
+                    (else
+                     (eval-sequence (cond-actions first) env))))))))
+
+(define (eval-cond exp env)
+  (eval-cond-clauses (cond-clauses exp) env))
+        </SCHEME>
+      </SNIPPET>
+      The clause for <SCHEMEINLINE>cond</SCHEMEINLINE> in <SCHEMEINLINE>eval</SCHEMEINLINE> becomes <SCHEMEINLINE>((cond? exp) (eval-cond exp env))</SCHEMEINLINE>.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
     <SPLIT>
       <SCHEME>
@@ -2289,7 +2370,24 @@ display(logical_comp_decl_to_conditional_expr_decl(parse("(a &amp;&amp; !b) || (
 	<SCHEMEINLINE>eval</SCHEMEINLINE> to handle
 	<SCHEMEINLINE>let</SCHEMEINLINE> expressions.
 	<LABEL NAME="ex:implement-let"/>
-	</EXERCISE>
+	<SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We add the clause <SCHEMEINLINE>((let? exp) (eval (let->combination exp) env))</SCHEMEINLINE> to <SCHEMEINLINE>eval</SCHEMEINLINE>, and define:
+      <SNIPPET>
+        <SCHEME>
+(define (let? exp) (tagged-list? exp 'let))
+(define (let-bindings exp) (cadr exp))
+(define (let-body exp) (cddr exp))
+
+(define (let-&gt;combination exp)
+  (cons (make-lambda (map car (let-bindings exp))
+                     (let-body exp))
+        (map cadr (let-bindings exp))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
       </SCHEME>
     </SPLIT>
 
@@ -2409,7 +2507,25 @@ display(x * z);
 	</OL>
       </JAVASCRIPT>
     </SPLIT>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A <SCHEMEINLINE>let*</SCHEMEINLINE> expression is a <SCHEMEINLINE>let</SCHEMEINLINE> with the first binding, whose body is a <SCHEMEINLINE>let*</SCHEMEINLINE> with the remaining bindings:
+      <SNIPPET>
+        <SCHEME>
+(define (let*? exp) (tagged-list? exp 'let*))
+
+(define (let*-&gt;nested-lets exp)
+  (define (nest bindings)
+    (if (or (null? bindings) (null? (cdr bindings)))
+        (cons 'let (cons bindings (cddr exp)))
+        (list 'let (list (car bindings)) (nest (cdr bindings)))))
+  (nest (cadr exp)))
+        </SCHEME>
+      </SNIPPET>
+      It is sufficient to add the clause <SCHEMEINLINE>((let*? exp) (eval (let*->nested-lets exp) env))</SCHEMEINLINE>. The result of the transformation contains <SCHEMEINLINE>let</SCHEMEINLINE> expressions, which are derived expressions themselves, but <SCHEMEINLINE>eval</SCHEMEINLINE> handles those when it reaches them.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     <LABEL NAME="ex:while_loop"/>
@@ -2615,7 +2731,34 @@ function factorial(n) {
 	</OL>
       </JAVASCRIPT>
     </SPLIT>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The procedure of a named <SCHEMEINLINE>let</SCHEMEINLINE> must be visible in its own body, but not in the expressions that give the initial values, and its name must not leak into the surrounding environment. We therefore define it inside a procedure without parameters, which returns it, and apply the result to the initial values:
+      <SNIPPET>
+        <SCHEME>
+(define (named-let? exp) (symbol? (cadr exp)))
+
+(define (named-let-&gt;combination exp)
+  (let ((name (cadr exp))
+        (bindings (caddr exp))
+        (body (cdddr exp)))
+    (let ((procedure (make-lambda (map car bindings) body)))
+      (cons (list (make-lambda '()
+                               (list (list 'define name procedure)
+                                     name)))
+            (map cadr bindings)))))
+
+(define (let-&gt;combination exp)
+  (if (named-let? exp)
+      (named-let-&gt;combination exp)
+      (cons (make-lambda (map car (cadr exp))
+                         (cddr exp))
+            (map cadr (cadr exp)))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
   
   <SPLIT>
     <SCHEME>
@@ -2631,7 +2774,47 @@ function factorial(n) {
 	other hand, such constructs are often convenient.  Design some iteration
 	constructs, give examples of their use, and show how to implement them
 	as derived expressions.
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Two examples are <SCHEMEINLINE>while</SCHEMEINLINE> and a counting <SCHEMEINLINE>for</SCHEMEINLINE>, used as in
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(while (&lt; i 5)
+  (display i)
+  (set! i (+ i 1)))
+
+(for (i 0 5)
+  (display i))
+        </SCHEME>
+      </SNIPPET>
+      Both can be expressed with the named <SCHEMEINLINE>let</SCHEMEINLINE> of exercise<SPACE/><REF NAME="ex:while_loop"/>. The names <SCHEMEINLINE>%loop</SCHEMEINLINE> and <SCHEMEINLINE>%end</SCHEMEINLINE> are reserved for these transformations, so that they do not capture variables of the program.
+      <SNIPPET>
+        <SCHEME>
+(define (while-&gt;named-let exp)
+  (let ((predicate (cadr exp))
+        (body (cddr exp)))
+    (list 'let '%loop '()
+          (make-if predicate
+                   (make-begin (append body (list '(%loop))))
+                   ''done))))
+
+(define (for-&gt;named-let exp)
+  (let ((var (car (cadr exp)))
+        (start (cadr (cadr exp)))
+        (end (caddr (cadr exp)))
+        (body (cddr exp)))
+    (list 'let (list (list '%end end))
+          (list 'let '%loop (list (list var start))
+                (make-if (list '&lt; var '%end)
+                         (make-begin
+                          (append body
+                                  (list (list '%loop (list '+ var 1)))))
+                         ''done)))))
+        </SCHEME>
+      </SNIPPET>
+      We add to <SCHEMEINLINE>eval</SCHEMEINLINE> one clause for each, for example <SCHEMEINLINE>((tagged-list? exp 'while) (eval (while->named-let exp) env))</SCHEMEINLINE>.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
   </SPLIT>
 
@@ -2713,7 +2896,31 @@ function factorial(n) {
 	</TEXT>
       </JAVASCRIPT>
     </SPLIT>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      As an example, we let assignments also be written in infix form, as <SCHEMEINLINE>(a := 10)</SCHEMEINLINE>. Only the syntax procedures change:
+      <SNIPPET>
+        <SCHEME>
+(define (infix-assignment? exp)
+  (and (pair? exp)
+       (pair? (cdr exp))
+       (eq? (cadr exp) ':=)))
+
+(define (assignment? exp)
+  (or (tagged-list? exp 'set!)
+      (infix-assignment? exp)))
+
+(define (assignment-variable exp)
+  (if (tagged-list? exp 'set!)
+      (cadr exp)
+      (car exp)))
+
+(define (assignment-value exp) (caddr exp))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <!-- More ideas for JavaScript exercises
  

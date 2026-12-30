@@ -666,7 +666,7 @@ const put = operation_table("insert");
     </SPLITINLINE>
     for a local table.
     <LABEL NAME="ex:numeric-keys"/>
-    <SOLUTION>
+    <SOLUTION><SPLIT><JAVASCRIPT>
       <SNIPPET>
 	<JAVASCRIPT>
 // Solution by GitHub user clean99
@@ -711,7 +711,47 @@ const get = operation_table("lookup");
 const put = operation_table("insert");
 	</JAVASCRIPT>
       </SNIPPET>
-    </SOLUTION>
+    </JAVASCRIPT><SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The table gets its own <SCHEMEINLINE>assoc</SCHEMEINLINE>, which uses <SCHEMEINLINE>same-key?</SCHEMEINLINE>.
+      <SNIPPET>
+        <SCHEME>
+(define (make-table same-key?)
+  (define (assoc key records)
+    (cond ((null? records) false)
+          ((same-key? key (caar records)) (car records))
+          (else (assoc key (cdr records)))))
+  (let ((local-table (list '*table*)))
+    (define (lookup key-1 key-2)
+      (let ((subtable (assoc key-1 (cdr local-table))))
+        (if subtable
+            (let ((record (assoc key-2 (cdr subtable))))
+              (if record
+                  (cdr record)
+                  false))
+            false)))
+    (define (insert! key-1 key-2 value)
+      (let ((subtable (assoc key-1 (cdr local-table))))
+        (if subtable
+            (let ((record (assoc key-2 (cdr subtable))))
+              (if record
+                  (set-cdr! record value)
+                  (set-cdr! subtable
+                            (cons (cons key-2 value)
+                                  (cdr subtable)))))
+            (set-cdr! local-table
+                      (cons (list key-1
+                                  (cons key-2 value))
+                            (cdr local-table)))))
+      'ok)
+    (define (dispatch m)
+      (cond ((eq? m 'lookup-proc) lookup)
+            ((eq? m 'insert-proc!) insert!)
+            (else (error "Unknown operation - - TABLE" m))))
+    dispatch))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME></SPLIT></SOLUTION>
   </EXERCISE>
 
   <EXERCISE> 
@@ -732,7 +772,7 @@ const put = operation_table("insert");
     </SPLITINLINE>
     should take as input a list of keys used to access the table.
     <LABEL NAME="ex:3_25"/>
-    <SOLUTION>
+    <SOLUTION><SPLIT><JAVASCRIPT>
       <SNIPPET>
 	<NAME>solution_3_25</NAME>
 	<EXAMPLE>solution_3_25_example</EXAMPLE>
@@ -856,7 +896,41 @@ put(list("b"), 1);
 display(get(list("b")));
 	</JAVASCRIPT>
       </SNIPPET>
-    </SOLUTION>
+    </JAVASCRIPT><SCHEME>
+      Each node of the table holds a value, if one has been stored under the keys that lead to it, and a list of subtables. Keeping the two apart allows values to be stored under <SCHEMEINLINE>(a)</SCHEMEINLINE> and under <SCHEMEINLINE>(a b)</SCHEMEINLINE> at the same time.
+      <SNIPPET>
+        <SCHEME>
+(define (make-node key) (list key false))
+(define (node-value node) (cadr node))
+(define (set-node-value! node value)
+  (set-car! (cdr node) value))
+(define (subtables node) (cddr node))
+(define (add-subtable! node subtable)
+  (set-cdr! (cdr node) (cons subtable (cddr node))))
+
+(define (make-table) (make-node '*table*))
+
+(define (lookup keys table)
+  (if (null? keys)
+      (node-value table)
+      (let ((subtable (assoc (car keys) (subtables table))))
+        (if subtable
+            (lookup (cdr keys) subtable)
+            false))))
+
+(define (insert! keys value table)
+  (if (null? keys)
+      (set-node-value! table value)
+      (let ((subtable (assoc (car keys) (subtables table))))
+        (if subtable
+            (insert! (cdr keys) value subtable)
+            (let ((new (make-node (car keys))))
+              (add-subtable! table new)
+              (insert! (cdr keys) value new)))))
+  'ok)
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME></SPLIT></SOLUTION>
   </EXERCISE>
 
   <EXERCISE>
@@ -872,7 +946,7 @@ display(get(list("b")));
     (e.g., numerically or alphabetically).  (Compare
     exercise<SPACE/><REF NAME="ex:set-lookup-binary-tree"/> of chapter<SPACE/><REF NAME="chap:data"></REF>.)
     <LABEL NAME="ex:3_26"/>
-    <SOLUTION>
+    <SOLUTION><SPLIT><JAVASCRIPT>
       <SNIPPET>
 	<NAME>ex_3_26_solution</NAME>
 	<EXAMPLE>ex_3_26_solution_example</EXAMPLE>
@@ -967,7 +1041,54 @@ print();
 display(get(2)); // displays: "c"
 	</JAVASCRIPT>
       </SNIPPET>
-    </SOLUTION>
+    </JAVASCRIPT><SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      Each node of a binary tree holds a key, its value, and the trees of the records with smaller and larger keys. A lookup then takes <LATEXINLINE>$\Theta(\log n)$</LATEXINLINE> steps if the tree is balanced, but <LATEXINLINE>$\Theta(n)$</LATEXINLINE> steps in the worst case, for example when the keys are inserted in increasing order. For numeric keys:
+      <SNIPPET>
+        <SCHEME>
+(define (make-node key value) (list key value '() '()))
+(define (node-key node) (car node))
+(define (node-value node) (cadr node))
+(define (left node) (caddr node))
+(define (right node) (cadddr node))
+(define (set-value! node value)
+  (set-car! (cdr node) value))
+(define (set-left! node tree)
+  (set-car! (cddr node) tree))
+(define (set-right! node tree)
+  (set-car! (cdddr node) tree))
+
+(define (make-table)
+  (let ((tree '()))
+    (define (lookup key node)
+      (cond ((null? node) false)
+            ((= key (node-key node)) (node-value node))
+            ((&lt; key (node-key node))
+             (lookup key (left node)))
+            (else (lookup key (right node)))))
+    (define (adjoin key value node)
+      (cond ((null? node) (make-node key value))
+            ((= key (node-key node))
+             (set-value! node value)
+             node)
+            ((&lt; key (node-key node))
+             (set-left! node (adjoin key value (left node)))
+             node)
+            (else
+             (set-right! node (adjoin key value (right node)))
+             node)))
+    (define (dispatch m)
+      (cond ((eq? m 'lookup-proc)
+             (lambda (key) (lookup key tree)))
+            ((eq? m 'insert-proc!)
+             (lambda (key value)
+               (set! tree (adjoin key value tree))
+               'ok))
+            (else (error "Unknown operation - - TABLE" m))))
+    dispatch))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME></SPLIT></SOLUTION>
   </EXERCISE>
 
   <EXERCISE>
@@ -1125,6 +1246,13 @@ function memoize(f) {
       <JAVASCRIPT><JAVASCRIPTINLINE>memoize(fib)</JAVASCRIPTINLINE>?</JAVASCRIPT>
     </SPLITINLINE>
     <LABEL NAME="ex:memoization"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      In the environment diagram of <SCHEMEINLINE>(memo-fib 3)</SCHEMEINLINE>, each call of the memoized procedure creates an environment that binds <SCHEMEINLINE>x</SCHEMEINLINE>, and the table is in the environment of <SCHEMEINLINE>memoize</SCHEMEINLINE>. The body of <SCHEMEINLINE>fib</SCHEMEINLINE> is evaluated only for arguments that are not yet in the table: once for each of 3, 2, 1 and 0. The second call with argument 1 finds the value in the table. In general, the value of each <LATEXINLINE>$k \leq n$</LATEXINLINE> is computed only once, so <SCHEMEINLINE>(memo-fib n)</SCHEMEINLINE> needs a number of steps proportional to <LATEXINLINE>$n$</LATEXINLINE> (if a table lookup takes constant time).
+<P/>
+Defining <SCHEMEINLINE>memo-fib</SCHEMEINLINE> as <SCHEMEINLINE>(memoize fib)</SCHEMEINLINE> would not work: only the outermost call would go through the table, because the recursive calls in the body of <SCHEMEINLINE>fib</SCHEMEINLINE> refer to <SCHEMEINLINE>fib</SCHEMEINLINE> itself. The process would still be exponential.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
   <INDEX>table<CLOSE/></INDEX>
 </SUBSECTION>

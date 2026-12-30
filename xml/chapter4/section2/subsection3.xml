@@ -447,7 +447,24 @@ L-evaluate value:
     Give some examples that illustrate the difference between the streams
     of chapter<SPACE/><REF NAME="chap:state"></REF> and the <QUOTE>lazier</QUOTE> lazy lists described in
     this section. How can you take advantage of this extra laziness?
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      In the streams of chapter<SPACE/><REF NAME="chap:state"/>, the first element of a stream is evaluated when the stream is constructed. In a lazy list, it is delayed as well. So the procedure <SCHEMEINLINE>solve</SCHEMEINLINE> of exercise<SPACE/><REF NAME="ex:alternative-scanout_scheme"/> works with lazy lists even when the internal definitions are scanned out as in that exercise, because <SCHEMEINLINE>(map f y)</SCHEMEINLINE> does not need the first element of <SCHEMEINLINE>y</SCHEMEINLINE> immediately.<P/>
+The extra laziness also means that the first element of a list can depend on a value that is set after the list is constructed:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define random-init 7)
+(define random-numbers
+  (cons random-init
+        (map rand-update random-numbers)))
+
+(set! random-init 100)
+(list-ref random-numbers 10)
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Ben Bitdiddle tests the lazy list implementation given above by
@@ -498,7 +515,24 @@ head(list("a", "b", "c"));
     </SPLITINLINE>
     typed at the driver loop will produce true lazy lists.
     <LABEL NAME="ex:lazy-list-input"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We turn a quoted pair into an application of the lazy <SCHEMEINLINE>cons</SCHEMEINLINE> to its two parts, each quoted again. Lists inside the list, and dotted pairs, are then handled by the same rule. The clause for quoted expressions in <SCHEMEINLINE>eval</SCHEMEINLINE> becomes <SCHEMEINLINE>((quoted? exp) (eval-quotation exp env))</SCHEMEINLINE>, with:
+      <SNIPPET>
+        <SCHEME>
+(define (eval-quotation exp env)
+  (let ((datum (text-of-quotation exp)))
+    (if (pair? datum)
+        (eval (list 'cons
+                    (list 'quote (car datum))
+                    (list 'quote (cdr datum)))
+              env)
+        datum)))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Modify the driver loop for the evaluator so that lazy pairs and lists will
@@ -506,7 +540,52 @@ head(list("a", "b", "c"));
     lists?)  You may also need to modify the representation of lazy pairs so
     that the evaluator can identify them in order to print them.
     <LABEL NAME="ex:lazy-list-printing"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      To recognize the pairs, we give the parameter of the procedure that represents a pair a special name. The printer looks up the two components in the environment of that procedure, and prints only the first elements of a long list, so that an infinite list does not make it run forever. We define the pair operations in the global environment:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (cons x y) (lambda (*pair*) (*pair* x y)))
+(define (car z) (z (lambda (p q) p)))
+(define (cdr z) (z (lambda (p q) q)))
+        </SCHEME>
+      </SNIPPET>
+      and change the printer:
+      <SNIPPET>
+        <SCHEME>
+(define (lazy-pair? object)
+  (and (compound-procedure? object)
+       (equal? (procedure-parameters object) '(*pair*))))
+
+(define (print-elements pair count)
+  (let ((env (procedure-environment pair)))
+    (user-print (force-it (lookup-variable-value 'x env)))
+    (let ((rest (force-it (lookup-variable-value 'y env))))
+      (cond ((null? rest) 'done)
+            ((= count 1) (display " ..."))
+            ((lazy-pair? rest)
+             (display " ")
+             (print-elements rest (- count 1)))
+            (else
+             (display " . ")
+             (user-print rest))))))
+
+(define (user-print object)
+  (cond ((lazy-pair? object)
+         (display "(")
+         (print-elements object 10)
+         (display ")"))
+        ((compound-procedure? object)
+         (display (list 'compound-procedure
+                        (procedure-parameters object)
+                        (procedure-body object)
+                        '&lt;procedure-env&gt;)))
+        (else (display object))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>delayed evaluation<SUBINDEX><ORDER>lazy</ORDER>in lazy evaluator<CLOSE/></SUBINDEX></INDEX>
   <INDEX>stream(s)<SUBINDEX>implemented as lazy lists<CLOSE/></SUBINDEX></INDEX>

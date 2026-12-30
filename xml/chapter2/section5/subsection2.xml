@@ -1348,7 +1348,7 @@ function apply_generic(op, args) {
     install a generic <SCHEMEINLINE>raise</SCHEMEINLINE> operation that will
     work for each type (except complex).
     <LABEL NAME="ex:raise"/>
-    <SOLUTION>
+    <SOLUTION><SPLIT><JAVASCRIPT>
       <SNIPPET HIDE="yes">
       <NAME>rational_number_package</NAME>
       <JAVASCRIPT>
@@ -1445,7 +1445,37 @@ put("raise", list("javascript_number"),
 //     x => make_complex_from_real_imag(x, 0));
         </JAVASCRIPT>
       </SNIPPET>
-    </SOLUTION>
+    </JAVASCRIPT><SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We assume packages for integers and real numbers, with the constructors <SCHEMEINLINE>make-integer</SCHEMEINLINE> and <SCHEMEINLINE>make-real</SCHEMEINLINE>. Each package except the complex one installs how to raise its objects one level:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (raise x) (apply-generic 'raise x))
+        </SCHEME>
+      </SNIPPET>
+      In the integer package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'raise '(integer)
+     (lambda (n) (make-rational n 1)))
+        </SCHEME>
+      </SNIPPET>
+      In the rational package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'raise '(rational)
+     (lambda (x)
+       (make-real (exact-&gt;inexact (/ (numer x) (denom x))))))
+        </SCHEME>
+      </SNIPPET>
+      In the real package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'raise '(real)
+     (lambda (x) (make-complex-from-real-imag x 0)))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME></SPLIT></SOLUTION>
   </EXERCISE>
 
   <EXERCISE>
@@ -1467,7 +1497,43 @@ put("raise", list("javascript_number"),
     manner that is <QUOTE>compatible</QUOTE> with the rest of the system and
     will not lead to problems in adding new levels to the tower.
     <LABEL NAME="ex:apply-with-raise"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A type is higher than another if raising an object of the other type repeatedly leads to it. No list of the levels is needed, so a new level only has to install its own <SCHEMEINLINE>raise</SCHEMEINLINE>. The procedure <SCHEMEINLINE>raise-into</SCHEMEINLINE> returns false if the type cannot be reached.
+      <SNIPPET>
+        <SCHEME>
+(define (raise-into x type)
+  (if (eq? (type-tag x) type)
+      x
+      (let ((raise-proc (get 'raise (list (type-tag x)))))
+        (if raise-proc
+            (raise-into (raise-proc (contents x)) type)
+            #f))))
+
+(define (apply-generic op . args)
+  (define (no-method)
+    (error "No method for these types -- APPLY-GENERIC"
+           (list op (map type-tag args))))
+  (let ((proc (get op (map type-tag args))))
+    (cond (proc (apply proc (map contents args)))
+          ((and (= (length args) 2)
+                (not (eq? (type-tag (car args))
+                          (type-tag (cadr args)))))
+           (let ((a1 (car args))
+                 (a2 (cadr args)))
+             (let ((a1-raised (raise-into a1 (type-tag a2))))
+               (if a1-raised
+                   (apply-generic op a1-raised a2)
+                   (let ((a2-raised (raise-into a2 (type-tag a1))))
+                     (if a2-raised
+                         (apply-generic op a1 a2-raised)
+                         (no-method)))))))
+          (else (no-method)))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
      <INDEX><USE>apply_generic</USE><SUBINDEX>with coercion to simplify</SUBINDEX></INDEX>
@@ -1535,7 +1601,57 @@ put("raise", list("javascript_number"),
     from exercise<SPACE/><REF NAME="ex:apply-with-raise"/> so that it
     <QUOTE>simplifies</QUOTE> its answers.
     <LABEL NAME="ex:simplify"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      Each type except the lowest one installs a projection one level down. An object can be dropped if raising its projection gives back an equal object, using <SCHEMEINLINE>equ?</SCHEMEINLINE> of exercise<SPACE/><REF NAME="ex:equ?"/>.
+      <SNIPPET>
+        <SCHEME>
+(define (drop x)
+  (let ((project (get 'project (list (type-tag x)))))
+    (if project
+        (let ((lower (project (contents x))))
+          (let ((raise-proc (get 'raise (list (type-tag lower)))))
+            (if (equ? (raise-proc (contents lower)) x)
+                (drop lower)
+                x)))
+        x)))
+        </SCHEME>
+      </SNIPPET>
+      In the rational package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'project '(rational)
+     (lambda (x) (make-integer (round (/ (numer x) (denom x))))))
+        </SCHEME>
+      </SNIPPET>
+      In the real package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'project '(real)
+     (lambda (x)
+       (let ((r (rationalize (inexact-&gt;exact x) 1/100)))
+         (make-rational (numerator r) (denominator r)))))
+        </SCHEME>
+      </SNIPPET>
+      In the complex package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'project '(complex)
+     (lambda (z) (make-real (real-part z))))
+        </SCHEME>
+      </SNIPPET>
+      Finally, <SCHEMEINLINE>apply-generic</SCHEMEINLINE> simplifies the results of the arithmetic operations, and only those: in exercise<SPACE/><REF NAME="ex:apply-with-raise"/>, replace <SCHEMEINLINE>(apply proc (map contents args))</SCHEMEINLINE> by
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(let ((result (apply proc (map contents args))))
+  (if (memq op '(add sub mul div))
+      (drop result)
+      result))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Suppose we want to handle complex numbers whose real
@@ -1546,7 +1662,85 @@ put("raise", list("javascript_number"),
     <SCHEMEINLINE>sine</SCHEMEINLINE> and <SCHEMEINLINE>cosine</SCHEMEINLINE>
     that are generic over ordinary numbers and rational numbers.
     <LABEL NAME="ex:2_86"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      The parts of a complex number are now generic numbers, so every operation on them in the complex, rectangular, and polar packages must be a generic one. We define generic operations for sine, cosine, square root, and arctangent:
+      <SNIPPET>
+        <SCHEME>
+(define (sine x) (apply-generic 'sine x))
+(define (cosine x) (apply-generic 'cosine x))
+(define (square-root x) (apply-generic 'square-root x))
+(define (arctan y x) (apply-generic 'arctan y x))
+        </SCHEME>
+      </SNIPPET>
+      In the Scheme-number package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(put 'sine '(scheme-number) (lambda (x) (tag (sin x))))
+(put 'cosine '(scheme-number) (lambda (x) (tag (cos x))))
+(put 'square-root '(scheme-number) (lambda (x) (tag (sqrt x))))
+(put 'arctan '(scheme-number scheme-number)
+     (lambda (y x) (tag (atan y x))))
+        </SCHEME>
+      </SNIPPET>
+      In the rational package, which computes these functions with ordinary numbers:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (value x) (/ (numer x) (denom x)))
+(put 'sine '(rational)
+     (lambda (x) (make-scheme-number (sin (value x)))))
+(put 'cosine '(rational)
+     (lambda (x) (make-scheme-number (cos (value x)))))
+(put 'square-root '(rational)
+     (lambda (x) (make-scheme-number (sqrt (value x)))))
+(put 'arctan '(rational rational)
+     (lambda (y x)
+       (make-scheme-number (atan (value y) (value x)))))
+        </SCHEME>
+      </SNIPPET>
+      In the rectangular package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (magnitude z)
+  (square-root (add (mul (real-part z) (real-part z))
+                    (mul (imag-part z) (imag-part z)))))
+(define (angle z)
+  (arctan (imag-part z) (real-part z)))
+(define (make-from-mag-ang r a)
+  (cons (mul r (cosine a)) (mul r (sine a))))
+        </SCHEME>
+      </SNIPPET>
+      In the polar package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (real-part z)
+  (mul (magnitude z) (cosine (angle z))))
+(define (imag-part z)
+  (mul (magnitude z) (sine (angle z))))
+(define (make-from-real-imag x y)
+  (cons (square-root (add (mul x x) (mul y y)))
+        (arctan y x)))
+        </SCHEME>
+      </SNIPPET>
+      In the complex package:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (add-complex z1 z2)
+  (make-from-real-imag (add (real-part z1) (real-part z2))
+                       (add (imag-part z1) (imag-part z2))))
+(define (sub-complex z1 z2)
+  (make-from-real-imag (sub (real-part z1) (real-part z2))
+                       (sub (imag-part z1) (imag-part z2))))
+(define (mul-complex z1 z2)
+  (make-from-mag-ang (mul (magnitude z1) (magnitude z2))
+                     (add (angle z1) (angle z2))))
+(define (div-complex z1 z2)
+  (make-from-mag-ang (div (magnitude z1) (magnitude z2))
+                     (sub (angle z1) (angle z2))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>coercion<CLOSE/></INDEX>
   <INDEX>type(s)<SUBINDEX>hierarchy of</SUBINDEX><CLOSE/></INDEX>
