@@ -62,7 +62,9 @@ Special characters are tags such as `<APOS/>`, `<EMDASH/>` and `<EACUTE_LOWER/>`
 
 `src` is the image, `scale` its size as a fraction of the text width, and `web_scale` overrides `scale` on the web. A figure can have a `LABEL`, a `CAPTION`, and further figures, snippets and tables inside it. See [Development](development.md#building) for the PDF versions of SVG figures.
 
-## Index entries: `INDEX`
+## Index entries: `INDEX`, `SCHEMEINDEX`
+
+SICP JS and SICPy use `INDEX`. The Scheme edition ignores it and uses `SCHEMEINDEX`, which has the same contents and reproduces the index of the original book.
 
 | Inside `INDEX` | Meaning |
 | --- | --- |
