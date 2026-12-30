@@ -9,7 +9,7 @@
   <INDEX>lexical addressing<OPEN/></INDEX>
 
   <TEXT>
-    One of the most common optimizations performed by compilers is the
+    <SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>lexical addressing</ORDER>lexical addressing</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>lexical addressing</ORDER>lexical addressing</SCHEMEINDEX>One of the most common optimizations performed by compilers is the
     optimization of
     <SPLITINLINE>
       <SCHEME>variable</SCHEME>
@@ -146,7 +146,7 @@
     </SPLIT>
     Because our language is
     <INDEX>lexical scoping<SUBINDEX>environment structure and</SUBINDEX></INDEX>
-    lexically scoped, the runtime environment for any
+    <SCHEMEINDEX><ORDER>lexical scoping</ORDER>lexical scoping<SUBINDEX><ORDER>environment structure and</ORDER>environment structure and</SUBINDEX></SCHEMEINDEX>lexically scoped, the runtime environment for any
     <SPLITINLINE>
       <SCHEME>
         expression
@@ -202,7 +202,7 @@
     in that frame.
   </TEXT>
   <TEXT>
-    We can exploit this fact by inventing a new kind of
+    <SCHEMEINDEX><ORDER>lexical addressing</ORDER>lexical addressing<SUBINDEX><ORDER>lexical address</ORDER>lexical address</SUBINDEX></SCHEMEINDEX>We can exploit this fact by inventing a new kind of
     <SPLITINLINE>
       <SCHEME>variable-lookup</SCHEME>
       <JAVASCRIPT>name-lookup</JAVASCRIPT>
@@ -225,7 +225,7 @@
     </SPLITINLINE>
     to pass over in that frame.
     <INDEX><USE>lexical_address_lookup</USE></INDEX>
-    <SPLITINLINE>
+    <SCHEMEINDEX><ORDER>lexical-address-lookup</ORDER><SCHEMEINLINE>lexical-address-lookup</SCHEMEINLINE></SCHEMEINDEX><SPLITINLINE>
       <SCHEME><SCHEMEINLINE>Lexical-address-lookup</SCHEMEINLINE></SCHEME>
       <JAVASCRIPT>
 	The operation
@@ -258,7 +258,7 @@
     </SPLITINLINE>
     Similarly, our compiled code can use a new
     <INDEX><USE>lexical_address_assign</USE></INDEX>
-    <SPLITINLINE>
+    <SCHEMEINDEX><ORDER>lexical-address-set!</ORDER><SCHEMEINLINE>lexical-address-set!</SCHEMEINLINE></SCHEMEINDEX><SPLITINLINE>
       <SCHEME><SCHEMEINLINE>lexical-address-set!</SCHEMEINLINE></SCHEME>
       <JAVASCRIPT><JAVASCRIPTINLINE>lexical_address_assign</JAVASCRIPTINLINE>
       </JAVASCRIPT>
@@ -326,7 +326,7 @@
   </TEXT>
 
   <TEXT>
-    One way for the compiler to produce code that uses lexical addressing
+    <SCHEMEINDEX><ORDER>compile-time environment</ORDER>compile-time environment</SCHEMEINDEX>One way for the compiler to produce code that uses lexical addressing
     is to maintain a data structure called a
     <INDEX>compile-time environment</INDEX>
     <EM>compile-time environment</EM>.  This keeps track of which
@@ -464,7 +464,7 @@
   </SPLIT>
   
   <EXERCISE>
-    Write a
+    <SCHEMEINDEX><ORDER>lexical-address-lookup</ORDER><SCHEMEINLINE>lexical-address-lookup</SCHEMEINLINE></SCHEMEINDEX><SCHEMEINDEX><ORDER>lexical-address-set!</ORDER><SCHEMEINLINE>lexical-address-set!</SCHEMEINLINE></SCHEMEINDEX>Write a
     <SPLITINLINE>
       <SCHEME>procedure</SCHEME>
       <JAVASCRIPT>function</JAVASCRIPT>
@@ -496,7 +496,7 @@
       <JAVASCRIPT>of the name</JAVASCRIPT>
     </SPLITINLINE>
     is the
-    <SPLITINLINE>
+    <SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>scanning out internal definitions</ORDER>scanning out internal definitions</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>scanning out internal definitions</ORDER>scanning out internal definitions<SUBINDEX><ORDER>in compiler</ORDER>in compiler</SUBINDEX></SCHEMEINDEX><SPLITINLINE>
       <SCHEME>symbol <SCHEMEINLINE>*unassigned*</SCHEMEINLINE>.<FOOTNOTE>This
       is the modification to variable lookup
       required if we implement the
@@ -532,10 +532,37 @@
     at a specified lexical address.
     <LABEL NAME="ex:lexical-address-start"/>
     <LABEL NAME="ex:lexical-address-lookup"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A lexical address is a list of a frame number and a displacement:
+      <SNIPPET>
+        <SCHEME>
+(define (address-frame address env)
+  (define (walk n env)
+    (if (= n 0)
+        (first-frame env)
+        (walk (- n 1) (enclosing-environment env))))
+  (walk (car address) env))
+
+(define (lexical-address-lookup address env)
+  (let ((value (list-ref (frame-values (address-frame address env))
+                         (cadr address))))
+    (if (eq? value '*unassigned*)
+        (error "Unassigned variable" address)
+        value)))
+
+(define (lexical-address-set! address value env)
+  (set-car! (list-tail (frame-values (address-frame address env))
+                       (cadr address))
+            value))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
-    Modify the compiler to maintain the
+    <SCHEMEINDEX><ORDER>compile-time environment</ORDER>compile-time environment</SCHEMEINDEX>Modify the compiler to maintain the
     <INDEX>compile-time environment</INDEX>
     compile-time environment as
     described above.  That is, add a compile-time-environment argument to
@@ -549,10 +576,42 @@
       </JAVASCRIPT>
     </SPLITINLINE>
     <LABEL NAME="ex:5_43"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SCHEMEINLINE>compile</SCHEMEINLINE> and the code generators get an additional parameter <SCHEMEINLINE>cenv</SCHEMEINLINE>, a list of frames, each of which is a list of variables. Most of them only pass it on, for example
+      <SNIPPET EVAL="no">
+        <SCHEME>
+(define (compile exp target linkage cenv)
+  (cond ...
+        ((if? exp) (compile-if exp target linkage cenv))
+        ((lambda? exp) (compile-lambda exp target linkage cenv))
+        ...))
+        </SCHEME>
+      </SNIPPET>
+      It is extended in <SCHEMEINLINE>compile-lambda-body</SCHEMEINLINE>:
+      <SNIPPET>
+        <SCHEME>
+(define (compile-lambda-body exp proc-entry cenv)
+  (let ((formals (lambda-parameters exp)))
+    (append-instruction-sequences
+     (make-instruction-sequence '(env proc argl) '(env)
+      `(,proc-entry
+        (assign env (op compiled-procedure-env) (reg proc))
+        (assign env
+                (op extend-environment)
+                (const ,formals)
+                (reg argl)
+                (reg env))))
+     (compile-sequence (lambda-body exp) 'val 'return
+                       (cons formals cenv)))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
-    Write a
+    <SCHEMEINDEX><ORDER>compile-time environment</ORDER>compile-time environment</SCHEMEINDEX>Write a
     <SPLITINLINE>
       <SCHEME>procedure</SCHEME>
       <JAVASCRIPT>function</JAVASCRIPT>
@@ -648,7 +707,27 @@ find_symbol("w", list(list("y", "z"),
       </JAVASCRIPT_OUTPUT>
     </SNIPPET>
     <LABEL NAME="ex:find-variable"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SNIPPET>
+        <SCHEME>
+(define (find-variable variable cenv)
+  (define (search-frames frames frame-number)
+    (define (scan variables displacement)
+      (cond ((null? variables)
+             (search-frames (cdr frames) (+ frame-number 1)))
+            ((eq? variable (car variables))
+             (list frame-number displacement))
+            (else (scan (cdr variables) (+ displacement 1)))))
+    (if (null? frames)
+        'not-found
+        (scan (car frames) 0)))
+  (search-frames cenv 0))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Using
@@ -719,12 +798,52 @@ find_symbol("w", list(list("y", "z"),
     </SPLITINLINE>
     combination at the beginning of this section.
     <LABEL NAME="ex:impl-lex-addr"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A variable that is not found in the compile-time environment is looked up in the global environment, which we obtain with the operation <SCHEMEINLINE>get-global-environment</SCHEMEINLINE>:
+      <SNIPPET>
+        <SCHEME>
+(define (compile-variable exp target linkage cenv)
+  (let ((address (find-variable exp cenv)))
+    (end-with-linkage linkage
+     (if (eq? address 'not-found)
+         (make-instruction-sequence '() (list target)
+          `((assign ,target (op get-global-environment))
+            (assign ,target
+                    (op lookup-variable-value)
+                    (const ,exp)
+                    (reg ,target))))
+         (make-instruction-sequence '(env) (list target)
+          `((assign ,target
+                    (op lexical-address-lookup)
+                    (const ,address)
+                    (reg env))))))))
+
+(define (compile-assignment exp target linkage cenv)
+  (let* ((var (assignment-variable exp))
+         (address (find-variable var cenv))
+         (get-value-code
+          (compile (assignment-value exp) 'val 'next cenv)))
+    (end-with-linkage linkage
+     (preserving '(env)
+      get-value-code
+      (make-instruction-sequence '(env val) (list target)
+       `(,(if (eq? address 'not-found)
+              `(perform (op set-variable-value!)
+                        (const ,var) (reg val) (reg env))
+              `(perform (op lexical-address-set!)
+                        (const ,address) (reg val) (reg env)))
+         (assign ,target (const ok))))))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <SPLIT>
     <SCHEME>
       <EXERCISE>
-	We argued in section<SPACE/><REF NAME="sec:internal-definitions"/> that
+	<SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>scanning out internal definitions</ORDER>scanning out internal definitions</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>scanning out internal definitions</ORDER>scanning out internal definitions<SUBINDEX><ORDER>in compiler</ORDER>in compiler</SUBINDEX></SCHEMEINDEX>We argued in section<SPACE/><REF NAME="sec:internal-definitions"/> that
 	internal definitions for block structure should not be considered
 	<QUOTE>real</QUOTE> <SCHEMEINLINE>define</SCHEMEINLINE>s.  Rather, a
 	procedure
@@ -743,7 +862,34 @@ find_symbol("w", list(list("y", "z"),
 	procedure
 	body.
 	<LABEL NAME="ex:lexical-address-end"/>
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We transform a body with definitions into an application of a <SCHEMEINLINE>lambda</SCHEMEINLINE> expression that binds the names to <SCHEMEINLINE>*unassigned*</SCHEMEINLINE> and assigns them their values:
+      <SNIPPET>
+        <SCHEME>
+(define (scan-out-defines body)
+  (let ((definitions (filter definition? body)))
+    (if (null? definitions)
+        body
+        (let ((names (map definition-variable definitions)))
+          (list
+           (cons (make-lambda
+                  names
+                  (map (lambda (exp)
+                         (if (definition? exp)
+                             (list 'set!
+                                   (definition-variable exp)
+                                   (definition-value exp))
+                             exp))
+                       body))
+                 (map (lambda (name) ''*unassigned*)
+                      names)))))))
+        </SCHEME>
+      </SNIPPET>
+      <SCHEMEINLINE>compile-lambda-body</SCHEMEINLINE> then compiles <SCHEMEINLINE>(scan-out-defines (lambda-body exp))</SCHEMEINLINE> instead of <SCHEMEINLINE>(lambda-body exp)</SCHEMEINLINE>.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
     <JAVASCRIPT>
       <SHORT_PAGE lines="1"/>
@@ -775,7 +921,7 @@ find_symbol("w", list(list("y", "z"),
   <SPLIT>
     <SCHEME>
       <EXERCISE>
-	In this section we have focused on the use of the compile-time
+	<SCHEMEINDEX><ORDER>compile-time environment</ORDER>compile-time environment<SUBINDEX><ORDER>open coding and</ORDER>open coding and</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>open coding of primitives</ORDER>open coding of primitives</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>open coding of primitives</ORDER>open coding of primitives</SCHEMEINDEX><SCHEMEINDEX><ORDER>reserved words</ORDER>reserved words</SCHEMEINDEX>In this section we have focused on the use of the compile-time
 	environment to produce lexical addresses.  But there are other uses
 	for compile-time environments.  For instance, in
 	exercise<SPACE/><REF NAME="ex:open-code"/> we increased the efficiency of
@@ -814,7 +960,21 @@ find_symbol("w", list(list("y", "z"),
 	<SCHEMEINLINE>set!</SCHEMEINLINE>
 	these names.)
 	<LABEL NAME="ex:cte-open-code"/>
-      </EXERCISE>
+      <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A name is only open-coded if it is not bound in the compile-time environment:
+      <SNIPPET>
+        <SCHEME>
+(define (open-code? exp cenv)
+  (and (pair? exp)
+       (memq (operator exp) '(= * - +))
+       (eq? (find-variable (operator exp) cenv) 'not-found)))
+        </SCHEME>
+      </SNIPPET>
+      <SCHEMEINLINE>compile-open-code</SCHEMEINLINE> also gets the parameter <SCHEMEINLINE>cenv</SCHEMEINLINE> and passes it to <SCHEMEINLINE>compile</SCHEMEINLINE>.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
     </SCHEME>
     <JAVASCRIPT>
       <EXERCISE>

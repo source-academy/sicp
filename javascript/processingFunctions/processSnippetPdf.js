@@ -10,6 +10,7 @@ import {
 import { recursiveProcessTextLatex, processTextLatex } from "../parseXmlLatex";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
+import { makePlaygroundHash } from "./playgroundHash.js";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
 const lang = getEdition().language;
@@ -81,6 +82,11 @@ function nextNodeIsVisibleSnippet(n) {
     return cursor.nodeName === "SNIPPET";
   }
 }
+
+// Allows a page break before a Python `def`, which has no closing brace to match.
+// A header, decorator or comment stays with the line that follows it.
+const PYTHON_DEF_BREAK =
+  /(?<=(?:^|\n)[ \t]*[^ \t\n#@][^\n]*(?<!:))\n(?=[ \t]*def )/g;
 
 export const processSnippetPdf = (node, writeTo) => {
   const LatexString = node.getAttribute("LATEX") === "yes" ? "Latex" : "";
@@ -178,7 +184,7 @@ export const processSnippetPdf = (node, writeTo) => {
     if (jsSnippet || jsOutputSnippet) {
       if (inList) {
         /// writeTo.push("****\\\\");
-        writeTo.push("\\\\"); // FIXME: when we remove the use of \par from PromptInputSpace this edge case goes away
+        writeTo.push("\\\\"); // FIXME(#1435): when we remove the use of \par from PromptInputSpace this edge case goes away
       } else {
         writeTo.push("\\PromptInputSpace");
       }
@@ -244,8 +250,11 @@ export const processSnippetPdf = (node, writeTo) => {
         codeEnv +
         "}\n" +
         "\\end{lrbox}" +
-        "\\Usebox{\\UnbreakableBox}\\\\" +
-        "\\pagebreak[0]" +
+        // \pagebreak allows a break after the line it is on, so for Python it
+        // goes before the box, to take effect right after it
+        (lang.key === "py"
+          ? "\\pagebreak[0]\\Usebox{\\UnbreakableBox}\\\\"
+          : "\\Usebox{\\UnbreakableBox}\\\\\\pagebreak[0]") +
         "\\begin{lrbox}{\\UnbreakableBox}" +
         "\\begin{" +
         codeEnv +
@@ -261,6 +270,7 @@ export const processSnippetPdf = (node, writeTo) => {
         codeArr
           .join("")
           .replace(/\n}\nfunction/g, "\n}\n" + separator + "function")
+          .replace(PYTHON_DEF_BREAK, "\n" + separator2)
           .replace(/\n@xxx\s*\n/g, separator)
           .replace(/\n@yyy\n/g, separator2) // smallskip should allow page breaks
           .trim()
@@ -344,19 +354,7 @@ export const processSnippetPdf = (node, writeTo) => {
       );
       // in this version we dont have access to the current chapter
       const chap = 4; // hard-wire chapter to 4
-      let variant = node.getAttribute("VARIANT");
-      if (variant) {
-        variant = "variant=" + variant + "&";
-      } else {
-        variant = "";
-      }
-      // See processSnippetJson.js for why Python needs a different hash
-      // scheme (language=/variant= via the Conductor language directory,
-      // rather than chap=/variant= from the js-slang Chapter enum).
-      const hash =
-        lang.key === "py"
-          ? "language=python&variant=" + chap + "&prgrm=" + compressed
-          : "chap=" + chap + variant + "&prgrm=" + compressed;
+      const hash = makePlaygroundHash(lang.key, chap, compressed);
       const url = sourceAcademyURL + "/playground\\#" + hash;
 
       const chunks = (codeStr + "\n").match(
@@ -411,6 +409,7 @@ export const processSnippetPdf = (node, writeTo) => {
         lines
           .join("\n")
           .replace(/\n}\nfunction/g, "\n}\n" + separator + "function")
+          .replace(PYTHON_DEF_BREAK, "\n" + separator2)
           .replace(/\n@yyy\n/g, separator2)
           .replace(/\n@xxx\s*\n/g, separator)
           .trim()

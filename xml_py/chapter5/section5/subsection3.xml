@@ -108,7 +108,7 @@ $\langle compilation\ of\ procedure\ call\ with\ given\ target\ and\ linkage\ran
     (by
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>construct-arglist</SCHEMEINLINE>)</SCHEME>
-      <PYTHON><PYTHONINLINE>construct_arglist</PYTHONINLINE>)
+      <PYTHON><PYTHONINLINE>construct_arg_llist</PYTHONINLINE>)
       </PYTHON>
     </SPLITINLINE>
     with code that constructs the list of
@@ -208,17 +208,16 @@ $\langle compilation\ of\ procedure\ call\ with\ given\ target\ and\ linkage\ran
       (compile-procedure-call target linkage)))))
       </SCHEME>
       <PYTHON>
-function compile_application(exp, target, linkage) {
-    const fun_code = compile(function_expression(exp), 'fun', 'next');
-    const argument_codes = map(arg => compile(arg, 'val', 'next'),
-                               arg_expressions(exp));
-    return preserving(list('env', 'continue'),
+def compile_application(component, target, linkage):
+    fun_code = compile(function_expression(component), 'fun', 'next')
+    argument_codes = map(lambda arg: compile(arg, 'val', 'next'),
+                         arg_expressions(component))
+    return preserving(llist('env', 'continue'),
                       fun_code,
-                      preserving(list('fun', 'continue'),
-                          construct_arglist(argument_codes),
-                          compile_function_call(target, linkage)));
-}
-      </PYTHON>
+                      preserving(llist('fun', 'continue'),
+                          construct_arg_llist(argument_codes),
+                          compile_function_call(target, linkage)))
+</PYTHON>
     </SNIPPET>
   </TEXT>
   <TEXT>
@@ -278,12 +277,12 @@ $\langle compilation\ of\ first\ operand,\ targeted\ to$ val$\rangle$
       </SCHEME>
       <PYTHON>
 <METAPHRASE>compilation of last argument, targeted to <PYTHONINLINE>val</PYTHONINLINE></METAPHRASE>
-assign('argl', list(op('list'), reg('val'))),
+assign('argl', llist(op('llist'), reg('val'))),
 <METAPHRASE>compilation of next argument, targeted to <PYTHONINLINE>val</PYTHONINLINE></METAPHRASE>
-assign('argl', list(op('pair'), reg('val'), reg('argl'))),
+assign('argl', llist(op('pair'), reg('val'), reg('argl'))),
 $\ldots$
 <METAPHRASE>compilation of first argument, targeted to <PYTHONINLINE>val</PYTHONINLINE></METAPHRASE>
-assign('argl', list(op('pair'), reg('val'), reg('argl'))),
+assign('argl', llist(op('pair'), reg('val'), reg('argl'))),
       </PYTHON>
     </SNIPPET>
     <SPLITINLINE>
@@ -321,7 +320,7 @@ assign('argl', list(op('pair'), reg('val'), reg('argl'))),
     different places. The
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>construct-arglist</SCHEMEINLINE></SCHEME>
-      <PYTHON><PYTHONINLINE>construct_arglist</PYTHONINLINE>
+      <PYTHON><PYTHONINLINE>construct_arg_llist</PYTHONINLINE>
       </PYTHON>
     </SPLITINLINE>
     <SPLITINLINE>
@@ -344,13 +343,13 @@ assign('argl', list(op('pair'), reg('val'), reg('argl'))),
       (assign argl (const ()))
       </SCHEME>
       <PYTHON>
-assign(argl, constant(null))
-      </PYTHON>
+assign('argl', constant(None))
+</PYTHON>
     </SNIPPET>
     Otherwise,
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>construct-arglist</SCHEMEINLINE></SCHEME>
-      <PYTHON><PYTHONINLINE>construct_arglist</PYTHONINLINE>
+      <PYTHON><PYTHONINLINE>construct_arg_llist</PYTHONINLINE>
       </PYTHON>
     </SPLITINLINE>
     creates code that initializes <SCHEMEINLINE>argl</SCHEMEINLINE> with the
@@ -368,7 +367,7 @@ assign(argl, constant(null))
       </PYTHON>
     </SPLITINLINE>
     <SNIPPET EVAL="no" POSTPADDING="no">
-      <INDEX><DECLARATION>construct_arglist</DECLARATION></INDEX>
+      <INDEX><DECLARATION>construct_arg_llist</DECLARATION></INDEX>
       <NAME>construct_arglist</NAME>
       <SCHEME>
 (define (construct-arglist operand-codes)
@@ -402,39 +401,37 @@ assign(argl, constant(null))
          (code-to-get-rest-args (cdr operand-codes))))))
       </SCHEME>
       <PYTHON>
-function construct_arglist(arg_codes) {
-    if (is_null(arg_codes)) {
-        return make_instruction_sequence(null, list('argl'),
-                   list(assign('argl', constant(null))));
-    } else {
-        const rev_arg_codes = reverse(arg_codes);
-        const code_to_get_last_arg =
-            append_instruction_sequences(
-                head(rev_arg_codes),
-                make_instruction_sequence(list('val'), list('argl'),
-                    list(assign('argl', 
-                                list(op('list'), reg('val'))))));
-        return is_null(tail(rev_arg_codes))
-               ? code_to_get_last_arg
-               : preserving(list('env'),
-                     code_to_get_last_arg,
-                     code_to_get_rest_args(tail(rev_arg_codes)));
-    }
-}
-function code_to_get_rest_args(arg_codes) {
-    const code_for_next_arg =
-        preserving(list('argl'),
-            head(arg_codes),
-            make_instruction_sequence(list('val', 'argl'), list('argl'),
-                list(assign('argl', list(op('pair'),
-                                         reg('val'), reg('argl'))))));
-    return is_null(tail(arg_codes))
-           ? code_for_next_arg
-           : preserving(list('env'),
-                        code_for_next_arg,
-                        code_to_get_rest_args(tail(arg_codes)));
-}
-      </PYTHON>
+def construct_arg_llist(arg_codes):
+    if is_none(arg_codes):
+        return make_instruction_sequence(None, llist('argl'),
+                   llist(assign('argl', constant(None))))
+    else:
+        rev_arg_codes = reverse(arg_codes)
+        code_to_get_last_arg = append_instruction_sequences(
+            head(rev_arg_codes),
+            make_instruction_sequence(llist('val'), llist('argl'),
+                llist(assign('argl',
+                             llist(op('llist'), reg('val'))))))
+        if is_none(tail(rev_arg_codes)):
+            return code_to_get_last_arg
+        else:
+            return preserving(llist('env'),
+                       code_to_get_last_arg,
+                       code_to_get_rest_args(tail(rev_arg_codes)))
+<SHORT_SPACE/>
+def code_to_get_rest_args(arg_codes):
+    code_for_next_arg = preserving(llist('argl'),
+        head(arg_codes),
+        make_instruction_sequence(llist('val', 'argl'), llist('argl'),
+            llist(assign('argl', llist(op('pair'),
+                                       reg('val'), reg('argl'))))))
+    if is_none(tail(arg_codes)):
+        return code_for_next_arg
+    else:
+        return preserving(llist('env'),
+                   code_for_next_arg,
+                   code_to_get_rest_args(tail(arg_codes)))
+</PYTHON>
     </SNIPPET>
   </TEXT>
 
@@ -538,15 +535,16 @@ primitive-branch
 after-call
       </SCHEME>
       <PYTHON latex="yes"><!-- The $\texttt{ }\texttt{ }$ below is a hack to ensure the leading spaces are not consumed-->
-$\texttt{ }\texttt{ }$test(list(op("primitive_function"), reg("fun"))),
-  branch(label("primitive_branch")),
-"compiled_branch",
+$\texttt{ }\texttt{ }$test(llist(op('is_built_in_function'), reg('fun'))),
+  branch(label('primitive_branch')),
+'compiled_branch',
   <METAPHRASE>code to apply compiled function with given target and appropriate linkage</METAPHRASE>
-"primitive_branch",
+'primitive_branch',
   assign(<META>target</META>,
-         list(op("apply_built_in_function"), reg("fun"), reg("argl"))),
+         llist(op('apply_built_in_function'),
+               reg('fun'), reg('argl'))),
   <METAPHRASE>linkage</METAPHRASE>
-"after_call"
+'after_call'
       </PYTHON>
     </SNIPPET>
     Observe that the compiled branch must skip around the primitive
@@ -601,15 +599,15 @@ $\texttt{ }\texttt{ }$test(list(op("primitive_function"), reg("fun"))),
        after-call))))
       </SCHEME>
       <PYTHON>
-function compile_function_call(target, linkage) {
-    const primitive_branch = make_label('primitive_branch');
-    const compiled_branch = make_label('compiled_branch');
-    const after_call = make_label('after_call');
-    const compiled_linkage = linkage === 'next' ? after_call : linkage;
+def compile_function_call(target, linkage):
+    primitive_branch = make_label('primitive_branch')
+    compiled_branch = make_label('compiled_branch')
+    after_call = make_label('after_call')
+    compiled_linkage = after_call if linkage == 'next' else linkage
     return append_instruction_sequences(
-        make_instruction_sequence(list('fun'), null,
-            list(test(list(op('is_built_in_function'), reg('fun'))),
-                 branch(label(primitive_branch)))),
+        make_instruction_sequence(llist('fun'), None,
+            llist(test(llist(op('is_built_in_function'), reg('fun'))),
+                  branch(label(primitive_branch)))),
         append_instruction_sequences(
             parallel_instruction_sequences(
                 append_instruction_sequences(
@@ -618,15 +616,15 @@ function compile_function_call(target, linkage) {
                 append_instruction_sequences(
                     primitive_branch,
                     end_with_linkage(linkage,
-                        make_instruction_sequence(list('fun', 'argl'),
-                                                  list(target),
-                            list(assign(
-                                   target,
-                                   list(op('apply_built_in_function'),
-                                        reg('fun'), reg('argl')))))))),
-            after_call));
-}
-      </PYTHON>
+                     make_instruction_sequence(llist('fun', 'argl'),
+                                               llist(target),
+                         llist(assign(
+                                target,
+                                llist(op('apply_built_in_function'),
+                                      reg('fun'),
+                                      reg('argl')))))))),
+            after_call))
+</PYTHON>
     </SNIPPET>
     The primitive and compound branches, like the true
     and false branches in
@@ -693,7 +691,7 @@ function compile_function_call(target, linkage) {
     (as constructed by
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>compile-lambda</SCHEMEINLINE>)</SCHEME>
-      <PYTHON><PYTHONINLINE>compile_lambda_expression</PYTHONINLINE>)
+      <PYTHON><PYTHONINLINE>compile_function</PYTHONINLINE>)
       </PYTHON>
     </SPLITINLINE>
     has an entry point, which is a label that designates where the code for the
@@ -720,13 +718,13 @@ function compile_function_call(target, linkage) {
         state right before the call with the continuation on top.
       <SNIPPET EVAL="no" LATEX="yes">
         <PYTHON>
-$\texttt{ }\texttt{ }$// set up for return from function
+$\texttt{ }\texttt{ }$# set up for return from function
   save('continue'),
   push_marker_to_stack(),
-  // jump to the function's entry point
-  assign('val', list(op('compiled_function_entry'), reg('fun'))),
+  # jump to the function's entry point
+  assign('val', llist(op('compiled_function_entry'), reg('fun'))),
   go_to(reg('val')),
-        </PYTHON>
+</PYTHON>
       </SNIPPET>
         Compiling a return statement (with
         <PYTHONINLINE>compile_return_statement</PYTHONINLINE>)
@@ -737,17 +735,17 @@ $\texttt{ }\texttt{ }$// set up for return from function
 $\texttt{ }\texttt{ }$revert_stack_to_marker(),
   restore('continue'),
   <METAPHRASE>evaluate the return expression and store the result in <PYTHONINLINE>val</PYTHONINLINE></METAPHRASE>
-  go_to(reg('continue')), // $\texttt{'return'}$-linkage code
-         </PYTHON>
+  go_to(reg('continue')), # $\texttt{'return'}$-linkage code
+</PYTHON>
        </SNIPPET>
        Unless a function enters an infinite loop,
        it will end by executing the above return code,
        resulting from either a return statement in the program
-       or one inserted by <PYTHONINLINE>compile_@lambda_@body</PYTHONINLINE>
-       <INDEX>return value<SUBINDEX><USE>undefined</USE> as</SUBINDEX></INDEX>
-       to return <PYTHONINLINE>undefined</PYTHONINLINE>.<FOOTNOTE>
+       or one inserted by <PYTHONINLINE>compile_@function_@body</PYTHONINLINE>
+       <INDEX>return value<SUBINDEX><USE>None</USE> as</SUBINDEX></INDEX>
+       to return <PYTHONINLINE>None</PYTHONINLINE>.<FOOTNOTE>
        Because the execution of a function body always ends with a return,
-       there is no need here for a mechanism like the <PYTHONINLINE>return_@undefined</PYTHONINLINE>
+       there is no need here for a mechanism like the <PYTHONINLINE>return_@none</PYTHONINLINE>
        entry point from section<SPACE/><REF NAME="sec:procedure-application"/>.</FOOTNOTE>
       </TEXT>
    </PYTHON>
@@ -780,15 +778,15 @@ proc-return
  (goto (label $\langle linkage\rangle$))  ; linkage code
       </SCHEME>
       <PYTHON>
-$\texttt{ }\texttt{ }$assign('continue', label('fun_return')), // where function should return to
-  save('continue'),       // will be restored by the function
-  push_marker_to_stack(), // allows the function to revert stack to find $\texttt{fun_return}$
-  assign('val', list(op('compiled_function_entry'), reg('fun'))),
-  go_to(reg('val')),    // eventually reverts stack, restores and jumps to $\texttt{continue}$
-'fun_return',             // the function returns to here
-  assign($\mathit{target}$, reg('val')), // included if target is not $\texttt{val}$
-  go_to(label(<META>linkage</META>)),   // linkage code
-      </PYTHON>
+$\texttt{ }\texttt{ }$assign('continue', label('fun_return')), # where function should return to
+  save('continue'),       # will be restored by the function
+  push_marker_to_stack(), # allows the function to revert stack to find $\texttt{fun_return}$
+  assign('val', llist(op('compiled_function_entry'), reg('fun'))),
+  go_to(reg('val')),    # eventually reverts stack, restores and jumps to $\texttt{continue}$
+'fun_return',             # the function returns to here
+  assign($\mathit{target}$, reg('val')), # included if target is not $\texttt{val}$
+  go_to(label(<META>linkage</META>)),   # linkage code
+</PYTHON>
     </SNIPPET>
     or like
     <SPLITINLINE>
@@ -813,17 +811,18 @@ proc-return
  (goto (reg continue))      ; linkage code
       </SCHEME>
       <PYTHON>
-$\texttt{ }\texttt{ }$save('continue'),       // save the caller's continuation
-  assign('continue', label('fun_return')), // where function should return to
-  save('continue'),       // will be restored by the function
-  push_marker_to_stack(), // allows the function to revert stack to find $\texttt{fun_return}$
-  assign('val', list(op('compiled_function_entry'), reg('fun'))),
-  go_to(reg('val')),    // eventually reverts stack, restores and jumps to $\texttt{continue}$
-'fun_return',             // the function returns to here
-  assign($\mathit{target}$, reg('val')), // included if target is not $\texttt{val}$
-  restore('continue'),    // restore the caller's continuation
-  go_to(reg('continue')), // linkage code
-      </PYTHON>
+$\texttt{ }\texttt{ }$save('continue'),       # save the caller's continuation
+  # where function should return to
+  assign('continue', label('fun_return')),
+  save('continue'),       # will be restored by the function
+  push_marker_to_stack(), # allows the function to revert stack to find $\texttt{fun_return}$
+  assign('val', llist(op('compiled_function_entry'), reg('fun'))),
+  go_to(reg('val')),    # eventually reverts stack, restores and jumps to $\texttt{continue}$
+'fun_return',             # the function returns to here
+  assign($\mathit{target}$, reg('val')), # included if target is not $\texttt{val}$
+  restore('continue'),    # restore the caller's continuation
+  go_to(reg('continue')), # linkage code
+</PYTHON>
     </SNIPPET>
     This code sets up <SCHEMEINLINE>continue</SCHEMEINLINE> so that the
     <SPLITINLINE>
@@ -1001,9 +1000,9 @@ explicitly generated by <PYTHONINLINE>compile_@fun_@appl</PYTHONINLINE> and
       </SCHEME>
       <PYTHON>
 <METAPHRASE>set up <PYTHONINLINE>continue</PYTHONINLINE> for linkage and push the marker</METAPHRASE>
-assign('val', list(op('compiled_function_entry'), reg('fun'))),
+assign('val', llist(op('compiled_function_entry'), reg('fun'))),
 go_to(reg('val')),
-      </PYTHON>
+</PYTHON>
     </SNIPPET>
     If the linkage is a label, we set up <SCHEMEINLINE>continue</SCHEMEINLINE>
     so that the
@@ -1048,9 +1047,9 @@ go_to(reg('val')),
 assign('continue', label(<META>linkage</META>)),
 save('continue'),
 push_marker_to_stack(),
-assign('val', list(op('compiled_function_entry'), reg('fun'))),
+assign('val', llist(op('compiled_function_entry'), reg('fun'))),
 go_to(reg('val')),
-      </PYTHON>
+</PYTHON>
     </SNIPPET>
     If the linkage is
     <SPLITINLINE>
@@ -1107,9 +1106,9 @@ go_to(reg('val')),
       <PYTHON>
 save('continue'),
 push_marker_to_stack(),
-assign('val', list(op('compiled_function_entry'), reg('fun'))),
+assign('val', llist(op('compiled_function_entry'), reg('fun'))),
 go_to(reg('val')),
-      </PYTHON>
+</PYTHON>
     </SNIPPET>
     With this implementation of the
     <SPLITINLINE>
@@ -1301,8 +1300,8 @@ go_to(reg('val')),
 (define all-regs '(env proc val argl continue))
       </SCHEME>
       <PYTHON>
-const all_regs = list('env', 'fun', 'val', 'argl', 'continue');
-      </PYTHON>
+all_regs = llist('env', 'fun', 'val', 'argl', 'continue')
+</PYTHON>
     </SNIPPET></FOOTNOTE>
     <SPLIT>
       <SCHEME>
@@ -1349,39 +1348,43 @@ const all_regs = list('env', 'fun', 'val', 'argl', 'continue');
             target))))
       </SCHEME>
       <PYTHON>
-function compile_fun_appl(target, linkage) {
-    const fun_return = make_label('fun_return');
-    return target === 'val' &amp;&amp; linkage !== 'return'
-           ? make_instruction_sequence(list('fun'), all_regs,
-                 list(assign('continue', label(linkage)),
-                      save('continue'),
-                      push_marker_to_stack(),
-                      assign('val', list(op('compiled_function_entry'),
-                                         reg('fun'))),
-                      go_to(reg('val'))))
-           : target !== 'val' &amp;&amp; linkage !== 'return'
-           ? make_instruction_sequence(list('fun'), all_regs,
-                 list(assign('continue', label(fun_return)),
-                      save('continue'),
-                      push_marker_to_stack(),
-                      assign('val', list(op('compiled_function_entry'),
-                                         reg('fun'))),
-                      go_to(reg('val')),
-                      fun_return,
-                      assign(target, reg('val')),
-                      go_to(label(linkage))))
-           : target === 'val' &amp;&amp; linkage === 'return'
-           ? make_instruction_sequence(list('fun', 'continue'),
-                                       all_regs,
-                 list(save('continue'),
-                      push_marker_to_stack(),
-                      assign('val', list(op('compiled_function_entry'),
-                                         reg('fun'))),
-                      go_to(reg('val'))))
-           : // $\texttt{target !== 'val' \&amp;\&amp; linkage === 'return'}$
-             error('return linkage, target not val -- compile', target);
-}
-      </PYTHON>
+def compile_fun_appl(target, linkage):
+    fun_return = make_label('fun_return')
+    if target == 'val' and linkage != 'return':
+        return make_instruction_sequence(llist('fun'), all_regs,
+                   llist(assign('continue', label(linkage)),
+                         save('continue'),
+                         push_marker_to_stack(),
+                         assign('val',
+                                llist(op('compiled_function_entry'),
+                                      reg('fun'))),
+                         go_to(reg('val'))))
+<ALLOW_BREAK/>
+    elif target != 'val' and linkage != 'return':
+        return make_instruction_sequence(llist('fun'), all_regs,
+                   llist(assign('continue', label(fun_return)),
+                         save('continue'),
+                         push_marker_to_stack(),
+                         assign('val',
+                                llist(op('compiled_function_entry'),
+                                      reg('fun'))),
+                         go_to(reg('val')),
+                         fun_return,
+                         assign(target, reg('val')),
+                         go_to(label(linkage))))
+    elif target == 'val' and linkage == 'return':
+        return make_instruction_sequence(llist('fun', 'continue'),
+                                         all_regs,
+                   llist(save('continue'),
+                         push_marker_to_stack(),
+                         assign('val',
+                                llist(op('compiled_function_entry'),
+                                      reg('fun'))),
+                         go_to(reg('val'))))
+    else:   # target != 'val' and linkage == 'return'
+        return error('return linkage, target not val -- compile',
+                     target)
+</PYTHON>
     </SNIPPET>
   <INDEX>compiler for Python<SUBINDEX><SPLITINLINE><SCHEME>procedure</SCHEME><PYTHON>function</PYTHON></SPLITINLINE> applications<CLOSE/></SUBINDEX></INDEX>
   <INDEX>compiler for Python<SUBINDEX>combinations<CLOSE/></SUBINDEX></INDEX>
@@ -1418,10 +1421,10 @@ and its value is the result to be returned. Similarly, as explained in
         <SNIPPET EVAL="no" LATEX="yes">
           <PYTHON>
 revert_stack_to_marker(),
-restore('continue'),   // saved by $\texttt{compile\char`_fun\char`_appl}$
+restore('continue'),   # saved by $\texttt{compile\char`_fun\char`_appl}$
 <METAPHRASE>evaluate the return expression and store the result in <PYTHONINLINE>val</PYTHONINLINE></METAPHRASE>
-go_to(reg('continue')) // $\texttt{'return'}$-linkage code
-          </PYTHON>
+go_to(reg('continue')) # $\texttt{'return'}$-linkage code
+</PYTHON>
         </SNIPPET>
         The instructions to revert the stack using the marker and then restore 
         <PYTHONINLINE>continue</PYTHONINLINE> correspond to the
@@ -1439,14 +1442,13 @@ go_to(reg('continue')) // $\texttt{'return'}$-linkage code
           <INDEX><DECLARATION>compile_return_statement</DECLARATION></INDEX>
            <NAME>compile_return</NAME>
            <PYTHON>
-function compile_return_statement(stmt, target, linkage) {
+def compile_return_statement(stmt, target, linkage):
     return append_instruction_sequences(
-               make_instruction_sequence(null, list('continue'),
-                   list(revert_stack_to_marker(),
-                        restore('continue'))),
-               compile(return_expression(stmt), 'val', 'return'));
-}
-	   </PYTHON>
+               make_instruction_sequence(None, llist('continue'),
+                   llist(revert_stack_to_marker(),
+                         restore('continue'))),
+               compile(return_expression(stmt), 'val', 'return'))
+</PYTHON>
   	 </SNIPPET>
          </TEXT>
       </PYTHON>

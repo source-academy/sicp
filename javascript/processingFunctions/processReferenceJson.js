@@ -2,9 +2,10 @@ import { repeatedRefNameWarning, missingReferenceWarning } from "./warnings.js";
 import { tableOfContent } from "../index.js";
 import { tagsToRemove } from "../parseXmlJson";
 import { ancestorHasTag } from "../utilityFunctions";
-import { getEdition } from "../editions.js";
+import { getEdition, getCompanionLanguage } from "../editions.js";
 
 const urlPrefix = getEdition().outputBaseName;
+const companionTag = getCompanionLanguage().blockTag;
 
 export const referenceStore = {};
 
@@ -39,7 +40,7 @@ export const setupReferencesJson = (node, filename) => {
   //Enumerate all footnotes in the subsection
   let footnotes = node.getElementsByTagName("FOOTNOTE");
   footnotes = Array.from(footnotes).filter(
-    footnote => !ancestorHasTag(footnote, "SCHEME")
+    footnote => !ancestorHasTag(footnote, companionTag)
   );
   for (let i = 0; footnotes[i]; ++i) {
     const footnote = footnotes[i];
@@ -53,11 +54,14 @@ export const setupReferencesJson = (node, filename) => {
     const referenceName = label.getAttribute("NAME");
     const ref_type = referenceName.split(":")[0];
 
-    // Skip SCHEME labels and PDF-only duplicates (figures repeated in a
+    // Skip the other language's labels and PDF-only duplicates (figures repeated in a
     // PDF_ONLY block for pagination) before the duplicate check: the PDF
     // copy may appear after the web copy has already been registered, so
     // checking after the duplicate test would still warn.
-    if (ancestorHasTag(label, "SCHEME") || ancestorHasTag(label, "PDF_ONLY")) {
+    if (
+      ancestorHasTag(label, companionTag) ||
+      ancestorHasTag(label, "PDF_ONLY")
+    ) {
       continue;
     }
 

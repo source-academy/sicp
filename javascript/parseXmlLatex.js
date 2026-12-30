@@ -714,7 +714,11 @@ const processTextFunctionsDefaultLatex = {
   ECMA: (node, writeTo) => {},
   PLR: (node, writeTo) => {},
   [lang.inlineTag]: (node, writeTo) => {
-    if (ancestorHasTag(node, "METAPHRASE")) {
+    const text = node.firstChild?.data;
+    if (ancestorHasTag(node, "INDEX") && text?.startsWith("#")) {
+      // TeX does not accept a "#" inside \index, not even in \lstinline
+      writeTo.push("\\texttt{\\" + text + "}");
+    } else if (ancestorHasTag(node, "METAPHRASE")) {
       writeTo.push("}$");
       recursiveProcessPureText(node.firstChild, writeTo, { type: parseType });
       writeTo.push("$\\mathit{");

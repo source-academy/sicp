@@ -103,7 +103,7 @@ const preserveTags = new Set([
 let processTextFunctionsHtml = {
   "#text": (node, writeTo) => {
     // ignore the section/subsection tags at the end of chapter/section files
-    if (!node.nodeValue.match(/&(\w|\.|\d)+;/)) {
+    if (!node.nodeValue.match(/&[\w.]+;/)) {
       writeTo.push(node.nodeValue);
     }
   },

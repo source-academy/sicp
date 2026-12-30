@@ -41,11 +41,13 @@ import {
 import { testIndexSearch } from "./searchTest.js";
 import { parseXmlJson } from "./parseXmlJson.js";
 import { writeSearchData } from "./search.js";
+import { selectIndex } from "./selectIndex.js";
 import { setupSnippetsJson } from "./processingFunctions/processSnippetJson.js";
 import { createTocJson } from "./generateTocJson.js";
 import { setupReferencesJson } from "./processingFunctions/processReferenceJson.js";
 import { createMain } from "./commands/utils.js";
 import { getEdition, getPublishedChapterCount } from "./editions.js";
+import { createSchemeReferenceResolver } from "./editionReferences.js";
 import type { WriteBuffer } from "./types.js";
 
 export let parseType;
@@ -56,6 +58,10 @@ const markdownWriteTo: WriteBuffer = []; // accumulates the single-file md outpu
 const edition = getEdition();
 const __dirname = path.resolve(import.meta.dirname);
 const inputDir = path.join(__dirname, "..", edition.inputDirName);
+const resolveReferences =
+  edition.language.key === "scm"
+    ? createSchemeReferenceResolver(inputDir)
+    : undefined;
 
 // Front matter authored for the JavaScript edition (Guy Steele's foreword,
 // the Henz/Wrigstad preface, and their acknowledgments) that has no Python
@@ -66,19 +72,9 @@ const inputDir = path.join(__dirname, "..", edition.inputDirName);
 const isPythonEdition = edition.language.key === "py";
 const pythonExcludedFrontmatter =
   /(02foreword02|03prefaces03|04acknowledgements04)/;
-
-// Sections drafted for the Python edition but held back until their content
-// is ready. Unlike the front matter above these are skipped for *every* build
-// target (web, json, md, programs and pdf), since nothing references them, so
-// the surrounding sections simply renumber around the gap. Matched on the path
-// relative to the edition's xml root, because a bare file name such as
-// subsection6.xml also occurs in other sections. The source file is kept
-// intact: to publish a section, drop its entry from this list.
-const pythonHeldBackSections = new Set([
-  path.join("chapter3", "section2", "subsection6.xml") // 3.2.6 CSE Machine
-]);
-const heldBackSection = (filepath: string, file: string): boolean =>
-  isPythonEdition && pythonHeldBackSections.has(path.join(filepath, file));
+// The foreword and preface have no Scheme text, and the appendix is about SICP JS
+const isSchemeEdition = edition.language.key === "scm";
+const schemeExcludedFrontmatter = /(02foreword02|03prefaces03|99making99)/;
 
 // Chapters beyond this cutoff (see getPublishedChapterCount) are skipped
 // wholesale below, for every build target that walks this tree (web, json,
@@ -105,14 +101,10 @@ const unpublishedChapterDir = (dirName: string): boolean => {
   return match !== null && Number(match[1]) > publishedChapterCount;
 };
 
+// Recursive, because files are translated concurrently: a folder can be needed
+// before the one that contains it has been made.
 const ensureDirectoryExists = (path, cb) => {
-  fs.mkdir(path, err => {
-    if (err) {
-      if (err.code == "EEXIST") cb(null);
-      // ignore the error if the folder already exists
-      else cb(err); // something else went wrong
-    } else cb(null); // successfully created folder
-  });
+  fs.mkdir(path, { recursive: true }, err => cb(err));
 };
 
 async function translateXml(filepath, filename, option) {
@@ -128,6 +120,8 @@ async function translateXml(filepath, filename, option) {
   //   return;
   // }
   const doc = new dom().parseFromString(data);
+  selectIndex(doc, edition.language.key);
+  resolveReferences?.(doc);
   const writeTo = [];
 
   if (parseType == "pdf") {
@@ -202,12 +196,8 @@ async function translateXml(filepath, filename, option) {
       filepath,
       filename.replace(/\.xml$/, "") + ""
     );
-    ensureDirectoryExists(path.join(outputDir, filepath), err => {});
     ensureDirectoryExists(relativeFileDir, err => {
-      if (err) {
-        //console.log(err);
-        return;
-      }
+      if (err) throw err;
       parseXmlJs(doc, writeTo, relativeFileDir);
     });
     return;
@@ -287,15 +277,14 @@ async function recursiveTranslateXml(filepath, option) {
     if (file.match(/\.xml$/)) {
       // console.log(file + " being processed");
       if (
-        heldBackSection(filepath, file) ||
-        ((parseType == "web" || parseType == "json" || parseType == "md") &&
-          (file.match(/indexpreface/) ||
-            (isPythonEdition && file.match(pythonExcludedFrontmatter))))
+        (parseType == "web" || parseType == "json" || parseType == "md") &&
+        (file.match(/indexpreface/) ||
+          (isPythonEdition && file.match(pythonExcludedFrontmatter)) ||
+          (isSchemeEdition && file.match(schemeExcludedFrontmatter)))
       ) {
         // remove index section (and, in the Python edition, the
         // JavaScript-edition foreword/preface/acknowledgments) from the
-        // web textbook, plus any section held back via
-        // pythonHeldBackSections
+        // web textbook
       } else {
         if (option == "generateTOC") {
           allFilepath.push(
@@ -453,6 +442,11 @@ async function main() {
 
     await recursiveXmlToHtmlInOrder("parseXml");
     writeSearchData(outputDir);
+    // The title page of the book, which the frontend shows above the contents
+    fs.copyFileSync(
+      path.join(__dirname, "..", "front", edition.language.key + ".json"),
+      path.join(outputDir, "front.json")
+    );
     //testIndexSearch();
   }
 }

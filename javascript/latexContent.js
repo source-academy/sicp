@@ -9,6 +9,9 @@ const outputBaseName = edition.outputBaseName;
 // Name of the lstlisting language and the listing environments/styles
 // (JavaScript* / Python*). The non-Scheme language's display name.
 const languageName = edition.language.languageName;
+// The Scheme edition is the original book, not an adaptation of it
+const isScheme = edition.language.key === "scm";
+const editionName = isScheme ? "Second" : languageName;
 
 // listings syntax-highlighting definition for the edition's language. Kept
 // edition-specific (different keywords / comment markers) but byte-identical
@@ -86,7 +89,10 @@ export const preamble = `\\documentclass[nocrop,7x10]{../mitpress/mit}
   ]{caption}
 
 \\raggedbottom
-
+${
+  // Inline Python names cannot be hyphenated, so paragraphs need room to stretch
+  edition.language.key === "py" ? "\\emergencystretch=3em\n" : ""
+}
 %%% NOTE: all the vertical heights of the document is controlled here
 \\setlength\\headsep{1pc}
 \\setlength\\headheight{1pc}
@@ -752,7 +758,7 @@ export const frontmatter = `
 \\HalfTitle{\\fontsize{16}{20}\\selectfont Structure and Interpretation of Computer Programs
 \\begin{minipage}{12cm}
 \\vspace{3.5mm}
-\\normalsize {\\fontsize{13}{18}\\selectfont ${languageName} Edition}
+\\normalsize {\\fontsize{13}{18}\\selectfont ${editionName} Edition}
 \\end{minipage}
 }
 
@@ -762,31 +768,83 @@ export const frontmatter = `
 
 \\Title{\\fontsize{16}{20}\\selectfont Structure and Interpretation of Computer Programs}
 
-\\edition{\\fontsize{13}{18}\\selectfont ${languageName} Edition}
+\\edition{\\fontsize{13}{18}\\selectfont ${editionName} Edition}
 
-\\BookAuthor{\\fontsize{13}{18}\\selectfont Harold Abelson and Gerald Jay Sussman
+${
+  isScheme
+    ? `\\BookAuthor{\\fontsize{13}{18}\\selectfont Harold Abelson and Gerald Jay Sussman
+\\begin{minipage}{12cm}
+\\vspace{3.5mm}
+with Julie Sussman
+\\end{minipage}
+\\begin{minipage}{12cm}
+\\vspace{3.5mm}
+foreword by Alan J. Perlis
+\\end{minipage}
+}
+
+\\imprint{The MIT Press\\\\
+Cambridge, Massachusetts\\\\
+London, England}
+
+\\begin{copyrightpage}
+\\footnotesize
+\\vspace{-9em}
+\\copyright\\ 1996 Massachusetts Institute of Technology
+
+This work is licensed under a Creative Commons Attribution-ShareAlike 4.0
+International License (CC BY-SA 4.0).
+To view a copy of this license, visit
+\\url{http://creativecommons.org/licenses/by-sa/4.0/}.
+Based on a work at \\url{http://mitpress.mit.edu/sicp/}.
+
+\\vspace{1mm}
+
+\\centerline{\\includegraphics[width=24mm]{{img\\string_original/}BY-SA.png}}
+
+\\vspace{-1mm}
+
+The second edition of \\emph{Structure and Interpretation of Computer
+Programs} was published in 1996 by The MIT Press and McGraw-Hill.
+This version is maintained by the Source Academy. A comparison edition
+available at \\url{http://sicp.sourceacademy.org} shows it side by side with
+the JavaScript adaptation.
+
+The figures are derived
+from figures created by Andres Raba in 2015 and are also subject to
+CC BY-SA.
+
+The original image of MIT founder William Barton Rogers
+in section 2.2.4 is courtesy MIT Museum.
+
+This book was set in Times using the \\LaTeX\\ typesetting system
+and ancillary scripts (see \\url{https://github.com/source-academy/sicp}).
+\\end{copyrightpage}
+
+`
+    : `\\BookAuthor{\\fontsize{13}{18}\\selectfont Harold Abelson and Gerald Jay Sussman
 \\begin{minipage}{12cm}
 \\vspace{3.5mm}
 ${languageName === "Python" ? "adapted to Python by Martin Henz" : "adapted to JavaScript by Martin Henz and Tobias Wrigstad"}
 \\end{minipage}${
-  languageName === "Python"
-    ? ""
-    : `
+        languageName === "Python"
+          ? ""
+          : `
 \\begin{minipage}{12cm}
 \\vspace{3.5mm}
 with Julie Sussman
 \\end{minipage}`
-}
+      }
 }
 
 \\imprint{${
-  languageName === "Python"
-    ? `Publisher\\\\
+        languageName === "Python"
+          ? `Publisher\\\\
 Publisher location`
-    : `The MIT Press\\\\
+          : `The MIT Press\\\\
 Cambridge, Massachusetts\\\\
 London, England`
-}}
+      }}
 
 \\begin{copyrightpage}
 \\footnotesize
@@ -843,11 +901,11 @@ Paris, 1848--1851.
 
 This book was set in Times by the authors using the \\LaTeX\\ typesetting system 
 and ancillary scripts (see \\url{https://github.com/source-academy/sicp})${
-  languageName === "Python"
-    ? "."
-    : `, and
+        languageName === "Python"
+          ? "."
+          : `, and
 was printed and bound in the United States of America.`
-}
+      }
 
 ${
   languageName === "Python"
@@ -869,7 +927,8 @@ LC record available at \\url{https://lccn.loc.gov/2021047249}
 }
 \\end{copyrightpage}
 
-\\dedication{\\hspace{2.5cm}\\normalsize This book is dedicated, in respect and admiration, \\\\[2mm]
+`
+}\\dedication{\\hspace{2.5cm}\\normalsize This book is dedicated, in respect and admiration, \\\\[2mm]
 \\hspace{3.45cm}to the spirit that lives in the computer.}
 
 \\begin{epigraphpage}
@@ -899,7 +958,7 @@ you were first led up to it, that you can make it more.''\\end{minipage}}{\\norm
 
 \\pagestyle{Main}
 ${
-  languageName === "Python"
+  languageName === "Python" || isScheme
     ? ""
     : `\\pagestyle{Foreword}
 \\input{./others/02foreword02.tex}
@@ -911,7 +970,7 @@ ${
 
 \\cleardoublepage
 ${
-  languageName === "Python"
+  languageName === "Python" || isScheme
     ? ""
     : `\\pagestyle{Preface}
 \\input{./others/03prefaces03.tex}
@@ -935,7 +994,7 @@ ${
 \\HalfTitle{\\fontsize{16}{20}\\selectfont Structure and Interpretation of Computer Programs
 \\begin{minipage}{12cm}
 \\vspace{3.5mm}
-\\normalsize {\\fontsize{13}{18}\\selectfont ${languageName} Edition}
+\\normalsize {\\fontsize{13}{18}\\selectfont ${editionName} Edition}
 \\end{minipage}
 }
 \\halftitlepage
@@ -976,7 +1035,7 @@ export const ending = `
 \\phantomsection
 \\addcontentsline{toc}{chapter}{Index}
 \\renewcommand{\\addcontentsline}[3]{}
-\\printindex{${outputBaseName}}{\\vbox{Index\\vspace{8mm}\\newline \\small \\normalfont Page numbers for JavaScript declarations are in \\textit{italics}.\\newline Page numbers followed by \\textit{n} indicate footnotes.}}
+\\printindex{${outputBaseName}}{\\vbox{Index\\vspace{8mm}\\newline \\small \\normalfont ${isScheme ? "" : `Page numbers for ${languageName} declarations are in \\textit{italics}.\\newline `}Page numbers followed by \\textit{n} indicate footnotes.}}
 \\renewcommand{\\addcontentsline}[3]{\\oldaddcontentsline{#1}{#2}{#3}}
 
 %% Restore code size

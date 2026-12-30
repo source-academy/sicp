@@ -126,32 +126,34 @@ eval-dispatch
       </SCHEME>
       <PYTHON>
 'eval_dispatch',
-  test(list(op('is_literal'), reg('comp'))),
+  test(llist(op('is_literal'), reg('comp'))),
   branch(label('ev_literal')),
-  test(list(op('is_name'), reg('comp'))),
+  test(llist(op('is_name'), reg('comp'))),
   branch(label('ev_name')),
-  test(list(op('is_application'), reg('comp'))),
+  test(llist(op('is_application'), reg('comp'))),
   branch(label('ev_application')),
-  test(list(op('is_operator_combination'), reg('comp'))),
+  test(llist(op('is_operator_combination'), reg('comp'))),
   branch(label('ev_operator_combination')),
-  test(list(op('is_conditional'), reg('comp'))),
+  test(llist(op('is_conditional'), reg('comp'))),
   branch(label('ev_conditional')),
-  test(list(op('is_lambda_expression'), reg('comp'))),
+  test(llist(op('is_lambda_expression'), reg('comp'))),
   branch(label('ev_lambda')),
-  test(list(op('is_sequence'), reg('comp'))),
+  test(llist(op('is_sequence'), reg('comp'))),
   branch(label('ev_sequence')),
-  test(list(op('is_block'), reg('comp'))),
-  branch(label('ev_block')),
-  test(list(op('is_return_statement'), reg('comp'))),
+  test(llist(op('is_return_statement'), reg('comp'))),
   branch(label('ev_return')),
-  test(list(op('is_function_definition'), reg('comp'))),
+  test(llist(op('is_function_definition'), reg('comp'))),
   branch(label('ev_function_definition')),
-  test(list(op('is_declaration'), reg('comp'))),
-  branch(label('ev_declaration')),
-  test(list(op('is_assignment'), reg('comp'))),
+  test(llist(op('is_pass_statement'), reg('comp'))),
+  branch(label('ev_no_effect')),
+  test(llist(op('is_global_statement'), reg('comp'))),
+  branch(label('ev_no_effect')),
+  test(llist(op('is_nonlocal_statement'), reg('comp'))),
+  branch(label('ev_no_effect')),
+  test(llist(op('is_assignment'), reg('comp'))),
   branch(label('ev_assignment')),
   go_to(label('unknown_component_type')),
-      </PYTHON>
+</PYTHON>
     </SNIPPET>
   </TEXT>
 
@@ -207,22 +209,29 @@ ev-lambda
       </SCHEME>
       <PYTHON>
 'ev_literal',
-  assign('val', list(op('literal_value'), reg('comp'))),
+  assign('val', llist(op('literal_value'), reg('comp'))),
   go_to(reg('continue')),
 
 'ev_name',
-  assign('val', list(op('symbol_of_name'), reg('comp'), reg('env'))),
-  assign('val', list(op('lookup_symbol_value'),
-                     reg('val'), reg('env'))),
+  assign('val', llist(op('symbol_of_name'), reg('comp'))),
+  assign('val',
+         llist(op('lookup_symbol_value'), reg('val'), reg('env'))),
   go_to(reg('continue')),
 
+<ALLOW_BREAK/>
 'ev_lambda',
-  assign('unev', list(op('lambda_parameter_symbols'), reg('comp'))),
-  assign('comp', list(op('lambda_body'), reg('comp'))),
-  assign('val', list(op('make_function'),
-                     reg('unev'), reg('comp'), reg('env'))),
+  assign('unev', llist(op('lambda_parameter_symbols'), reg('comp'))),
+  assign('comp', llist(op('lambda_body'), reg('comp'))),
+  assign('comp', llist(op('make_return_statement'), reg('comp'))),
+  assign('val', llist(op('make_function'), reg('unev'),
+                      constant(None), constant(None),
+                      reg('comp'), reg('env'))),
   go_to(reg('continue')),
-      </PYTHON>
+
+'ev_no_effect',
+  assign('val', constant(None)),
+  go_to(reg('continue')),
+</PYTHON>
     </SNIPPET>
     Observe how
     <SPLITINLINE>
@@ -246,6 +255,13 @@ ev-lambda
       <PYTHON><PYTHONINLINE>make_function</PYTHONINLINE>
     </PYTHON></SPLITINLINE>
     operation, along with the environment in <SCHEMEINLINE>env</SCHEMEINLINE>.
+    As in the metacircular evaluator, the body of a lambda expression is
+    wrapped in a return statement, and its function object has no local or
+    <PYTHONINLINE>global</PYTHONINLINE> names.
+    Pass statements and <PYTHONINLINE>global</PYTHONINLINE> and
+    <PYTHONINLINE>nonlocal</PYTHONINLINE> declarations have no effect when they
+    are evaluated, so <PYTHONINLINE>ev_no_effect</PYTHONINLINE> only places
+    <PYTHONINLINE>None</PYTHONINLINE> in <PYTHONINLINE>val</PYTHONINLINE>.
   </TEXT>
 
   <SPLITINLINE>
@@ -354,7 +370,7 @@ ev-application
 	in section<SPACE/><REF NAME="sec:eval-data-structures"/> the following two
 	procedures for manipulating argument lists:
 	<SNIPPET EVAL="no">
-	  <INDEX><DECLARATION>empty_arglist</DECLARATION></INDEX> 
+	  <INDEX><DECLARATION>empty_arg_llist</DECLARATION></INDEX> 
 	  <INDEX><DECLARATION>adjoin_arg</DECLARATION></INDEX> 
 	  <NAME>empty_arglist_duplicate</NAME>
 	  <SCHEME>
@@ -667,13 +683,13 @@ compound-apply
           <INDEX><DECLARATION>ev_conditional</DECLARATION></INDEX> 
           <PYTHON>
 'ev_conditional',
-  save('comp'), // save conditional for later
+  save('comp'),  # save conditional for later
   save('env'),
   save('continue'),
   assign('continue', label('ev_conditional_decide')),
-  assign('comp', list(op('conditional_predicate'), reg('comp'))),
-  go_to(label('eval_dispatch')), // evaluate the predicate
-          </PYTHON>
+  assign('comp', llist(op('conditional_predicate'), reg('comp'))),
+  go_to(label('eval_dispatch')),  # evaluate the predicate
+</PYTHON>
         </SNIPPET>
       </TEXT>
 
@@ -689,7 +705,7 @@ compound-apply
         This allows us to write the consequent and alternative branches in the same
         order as in a conditional, and simply fall through to the consequent
         branch when the predicate holds. The function <PYTHONINLINE>is_falsy</PYTHONINLINE>
-        is declared as the opposite of the
+        is defined as the opposite of the
         <PYTHONINLINE>is_truthy</PYTHONINLINE> function used to test predicates of
         conditionals in section<SPACE/><REF NAME="sec:core-of-evaluator"/>.</FOOTNOTE>
 	Notice that restoring
@@ -703,15 +719,15 @@ compound-apply
   restore('continue'),
   restore('env'),
   restore('comp'),
-  test(list(op('is_falsy'), reg('val'))),
+  test(llist(op('is_falsy'), reg('val'))),
   branch(label('ev_conditional_alternative')),
 'ev_conditional_consequent',
-  assign('comp', list(op('conditional_consequent'), reg('comp'))),
+  assign('comp', llist(op('conditional_consequent'), reg('comp'))),
   go_to(label('eval_dispatch')),
 'ev_conditional_alternative',
-  assign('comp', list(op('conditional_alternative'), reg('comp'))),
+  assign('comp', llist(op('conditional_alternative'), reg('comp'))),
   go_to(label('eval_dispatch')),
-          </PYTHON>
+</PYTHON>
         </SNIPPET>
       </TEXT>
 
@@ -737,7 +753,7 @@ compound-apply
         statements is kept in <PYTHONINLINE>unev</PYTHONINLINE>.
         At <PYTHONINLINE>ev_sequence</PYTHONINLINE> we place the sequence of
         statements to be evaluated in <PYTHONINLINE>unev</PYTHONINLINE>. If the
-        sequence is empty, we set <PYTHONINLINE>val</PYTHONINLINE> to <PYTHONINLINE>undefined</PYTHONINLINE> and jump to
+        sequence is empty, we set <PYTHONINLINE>val</PYTHONINLINE> to <PYTHONINLINE>None</PYTHONINLINE> and jump to
         <PYTHONINLINE>continue</PYTHONINLINE> via
         <PYTHONINLINE>ev_sequence_empty</PYTHONINLINE>. Otherwise we start the
         sequence-evaluation loop, first saving the value of <PYTHONINLINE>continue</PYTHONINLINE> on the stack, because
@@ -777,13 +793,13 @@ compound-apply
 	<INDEX><DECLARATION>ev_sequence</DECLARATION></INDEX>
         <PYTHON>
 'ev_sequence',
-  assign('unev', list(op('sequence_statements'), reg('comp'))),
-  test(list(op('is_empty_sequence'), reg('unev'))), 
+  assign('unev', llist(op('sequence_statements'), reg('comp'))),
+  test(llist(op('is_empty_sequence'), reg('unev'))),
   branch(label('ev_sequence_empty')),
   save('continue'),
 'ev_sequence_next',
-  assign('comp', list(op('first_statement'), reg('unev'))),
-  test(list(op('is_last_statement'), reg('unev'))),
+  assign('comp', llist(op('first_statement'), reg('unev'))),
+  test(llist(op('is_last_statement'), reg('unev'))),
   branch(label('ev_sequence_last_statement')),
   save('unev'),
   save('env'),
@@ -792,16 +808,16 @@ compound-apply
 'ev_sequence_continue',
   restore('env'),
   restore('unev'),
-  assign('unev', list(op('rest_statements'), reg('unev'))),
+  assign('unev', llist(op('rest_statements'), reg('unev'))),
   go_to(label('ev_sequence_next')),
 'ev_sequence_last_statement',
   restore('continue'),
   go_to(label('eval_dispatch')),
 
 'ev_sequence_empty',
-  assign('val', constant(undefined)),
-  go_to(reg('continue')), 
-        </PYTHON>
+  assign('val', constant(None)),
+  go_to(reg('continue')),
+</PYTHON>
       </SNIPPET>
 
       <TEXT>

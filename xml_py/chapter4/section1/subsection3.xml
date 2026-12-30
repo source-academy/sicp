@@ -144,7 +144,7 @@ print(is_truthy(False))
 	  <SCHEME>procedure</SCHEME>
 	  <PYTHON>function</PYTHON>
 	</SPLITINLINE>
-	to the argument values in the list <META>args</META> and returns the result of
+	to the argument values in the <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> <META>args</META> and returns the result of
 	the application.
       </LI>
       <LI>
@@ -180,21 +180,28 @@ print(is_truthy(False))
       <SCHEME>procedures</SCHEME>
       <PYTHON>functions</PYTHON>
     </SPLITINLINE>
-    are constructed from parameters,
-    <SPLITINLINE>
-      <SCHEME>procedure</SCHEME>
-      <PYTHON>function</PYTHON>
-    </SPLITINLINE>
-    bodies, and environments using the constructor 
-    <SPLITINLINE>
-      <SCHEME><SCHEMEINLINE>make-procedure</SCHEMEINLINE>:</SCHEME>
-      <PYTHON><PYTHONINLINE>make_function</PYTHONINLINE>:
+    <SPLIT>
+      <SCHEME>
+    are constructed from parameters, procedure
+    bodies, and environments using the constructor
+    <SCHEMEINLINE>make-procedure</SCHEMEINLINE>:
+      </SCHEME>
+      <PYTHON>
+    carry not only their parameters, bodies, and environments, but also
+    their local names and their global names: the names that the body
+    assigns or defines, and the names that the body declares as global (see
+    <PYTHONINLINE>eval_function_definition</PYTHONINLINE> in
+    section<SPACE/><REF NAME="sec:core-of-evaluator"/>).
+    Compound functions are constructed using the constructor
+    <PYTHONINLINE>make_function</PYTHONINLINE>:
       </PYTHON>
-    </SPLITINLINE>
+    </SPLIT>
     <SNIPPET PAGE="377" POSTPADDING="no">
       <INDEX><DECLARATION>make_function</DECLARATION></INDEX>
       <INDEX><DECLARATION>is_compound_function</DECLARATION></INDEX>
       <INDEX><DECLARATION>function_parameters</DECLARATION></INDEX>
+      <INDEX><DECLARATION>function_locals</DECLARATION></INDEX>
+      <INDEX><DECLARATION>function_globals</DECLARATION></INDEX>
       <INDEX><DECLARATION>function_body</DECLARATION></INDEX>
       <INDEX><DECLARATION>function_environment</DECLARATION></INDEX>
       <NAME>make_procedure</NAME>
@@ -214,32 +221,41 @@ print(is_truthy(False))
 (define (procedure-environment p) (cadddr p))
       </SCHEME>
       <PYTHON>
-def make_function(parameters, body, env):
-    return llist('compound_function', parameters, body, env)
+def make_function(parameters, locals, globals, body, env):
+    return llist('compound_function', parameters, locals, globals,
+                 body, env)
 def is_compound_function(f):
-    return is_tagged_list(f, 'compound_function')
+    return is_tagged_llist(f, 'compound_function')
 def function_parameters(f):
     return llist_ref(f, 1)
 <SHORT_SPACE/>
-def function_body(f):
+def function_locals(f):
     return llist_ref(f, 2)
 <SHORT_SPACE/>
-def function_environment(f):
+def function_globals(f):
     return llist_ref(f, 3)
+<SHORT_SPACE/>
+def function_body(f):
+    return llist_ref(f, 4)
+<SHORT_SPACE/>
+def function_environment(f):
+    return llist_ref(f, 5)
 </PYTHON>
     </SNIPPET>
     <SNIPPET PAGE="377"  HIDE="yes">
       <NAME>make_procedure_example</NAME>
       <REQUIRES>enclosing_environment</REQUIRES>
       <PYTHON>
-my_function = make_function(llist('x', 'y'), parse('return x + y'), the_empty_environment)
+my_function = make_function(llist('x', 'y'), None, None, parse('return x + y'),
+                            the_empty_environment)
 print(is_compound_function(my_function))
 print(function_body(my_function))
 print(function_environment(my_function))
 print(function_parameters(my_function))
 </PYTHON>
       <PYTHON_TEST>
-my_function = make_function(llist('x', 'y'), parse('return x + y'), the_empty_environment)
+my_function = make_function(llist('x', 'y'), None, None, parse('return x + y'),
+                            the_empty_environment)
 print(is_compound_function(my_function))
 print(function_body(my_function))
 print(function_environment(my_function))
@@ -280,7 +296,7 @@ print(function_parameters(my_function))
 def make_return_value(content):
     return llist('return_value', content)
 def is_return_value(value):
-    return is_tagged_list(value, 'return_value')
+    return is_tagged_llist(value, 'return_value')
 def return_value_content(value):
     return head(tail(value))
 </PYTHON>
@@ -393,8 +409,8 @@ print(return_value_content(my_return_value))
 	    <INDEX><USE>extend_environment</USE></INDEX> 
 	    <BREAK/>
 	    returns a new environment, consisting of a new frame in which the
-	    symbols in the list <META>symbols</META>
-	    are bound to the corresponding elements in the list
+	    symbols in the linked list <META>symbols</META>
+	    are bound to the corresponding elements in the linked list
 	    <META>values</META>, where the enclosing
 	    environment is the environment
 	    <META>base-env</META>.
@@ -421,18 +437,18 @@ print(return_value_content(my_return_value))
   <TEXT>
     To implement these operations we
     <INDEX>metacircular evaluator for Python<SUBINDEX>representation of environments<OPEN/></SUBINDEX></INDEX>
-    represent an environment as a list of
+    represent an environment as a <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> of
     frames.  The enclosing environment of an environment is the
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>cdr</SCHEMEINLINE></SCHEME>
       <PYTHON><PYTHONINLINE>tail</PYTHONINLINE></PYTHON>
     </SPLITINLINE>
-    of the list.  The empty environment is simply the empty list.
+    of the <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE>.  The empty environment is simply the empty <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE>.
     The environment in which a program is evaluated consists of two frames
     that are shared by the whole program: the <EM>global</EM> frame, which
     contains the names assigned or defined in the program outside of any
     function, and, enclosed by it, the <EM>built-in</EM> frame, which
-    contains the predeclared names such as <PYTHONINLINE>print</PYTHONINLINE>
+    contains the predefined names such as <PYTHONINLINE>print</PYTHONINLINE>
     and <PYTHONINLINE>abs</PYTHONINLINE>. Both frames are set up in
     section<SPACE/><REF NAME="sec:running-eval"/>.
     <SNIPPET PAGE="378">
@@ -465,13 +481,13 @@ the_empty_environment = None
 print(the_empty_environment)
 </PYTHON>
     </SNIPPET>
-    Each frame of an environment is represented as a pair of lists: a list
+    Each frame of an environment is represented as a pair of <SPLITINLINE><SCHEME>lists</SCHEME><PYTHON>linked lists</PYTHON></SPLITINLINE>: a <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE>
     of the
     <SPLITINLINE>
       <SCHEME>variables</SCHEME>
       <PYTHON>names</PYTHON>
     </SPLITINLINE>
-    bound in that frame and a list of the associated
+    bound in that frame and a <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> of the associated
     values.<FOOTNOTE>Frames are not really a data
     <SPLITINLINE>
       <SCHEME>
@@ -557,12 +573,12 @@ def add_binding_to_frame(symbol, val, frame):
       <SCHEME>variables</SCHEME>
       <PYTHON>symbols</PYTHON>
     </SPLITINLINE>
-    with values, we make a frame consisting of the list of
+    with values, we make a frame consisting of the <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> of
     <SPLITINLINE>
       <SCHEME>variables</SCHEME>
       <PYTHON>symbols</PYTHON>
     </SPLITINLINE>
-    and the list of values, and we adjoin this to the environment.  We signal
+    and the <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> of values, and we adjoin this to the environment.  We signal
     an error if the number of
     <SPLITINLINE>
       <SCHEME>variables</SCHEME>
@@ -625,7 +641,7 @@ print(tail(head(extend_environment(llist('x', 'y', 'z'),
       <SCHEME>variable</SCHEME>
       <PYTHON>symbol</PYTHON>
     </SPLITINLINE>
-    in an environment, we scan the list of
+    in an environment, we scan the <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> of
     <SPLITINLINE>
       <SCHEME>variables</SCHEME>
       <PYTHON>symbols</PYTHON>
@@ -635,7 +651,7 @@ print(tail(head(extend_environment(llist('x', 'y', 'z'),
       <SCHEME>variable,</SCHEME>
       <PYTHON>symbol,</PYTHON>
     </SPLITINLINE>
-    we return the corresponding element in the list of values. If we do not
+    we return the corresponding element in the <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> of values. If we do not
     find the
     <SPLITINLINE>
       <SCHEME>variable</SCHEME>
@@ -683,7 +699,8 @@ def lookup_symbol_value(symbol, env):
                 return env_loop(enclosing_environment(env))
             elif symbol == head(symbols):
                 if head(vals) == '*global*':
-                    return lookup_symbol_value(symbol, the_global_environment)
+                    return lookup_symbol_value(symbol,
+                                               the_global_environment)
                 else:
                     return head(vals)
             else:
@@ -732,9 +749,9 @@ print(lookup_symbol_value('x', my_environment))
       creates a new binding in the global frame that shadows the built-in one.
       Assignments in the body of a function never extend the
       environment, because <PYTHONINLINE>apply</PYTHONINLINE> has already bound
-      all names that are assigned in the body to the value
+      the local names of the function to the value
       <PYTHONINLINE>'*unassigned*'</PYTHONINLINE>
-      in the new frame (see <PYTHONINLINE>assigned_variables</PYTHONINLINE>
+      in the new frame (see <PYTHONINLINE>apply</PYTHONINLINE>
       in section<SPACE/><REF NAME="sec:core-of-evaluator"/>).
       A name that a function declares as global is bound in the frame to the marker
       <PYTHONINLINE>'*global*'</PYTHONINLINE>. When the scan finds this marker,
@@ -773,10 +790,12 @@ def assign_symbol_value(symbol, val, env):
             if env is the_global_environment:
                 add_binding_to_frame(symbol, val, first_frame(env))
             else:
-                assign_symbol_value(symbol, val, enclosing_environment(env))
+                assign_symbol_value(symbol, val,
+                                    enclosing_environment(env))
         elif symbol == head(symbols):
             if head(vals) == '*global*':
-                assign_symbol_value(symbol, val, the_global_environment)
+                assign_symbol_value(symbol, val,
+                                    the_global_environment)
             else:
                 set_head(vals, val)
         else:
@@ -857,7 +876,7 @@ print(evaluate(program, the_global_environment))
       <SCHEME>
       </SCHEME>
       <PYTHON>
-program = parse('x = 1\nx = 2')
+program = parse('x = 1\nx = 2\nx')
 print(evaluate(program, the_global_environment))
 </PYTHON>
     </SNIPPET>
@@ -949,8 +968,8 @@ print(evaluate(program, the_global_environment))
 
   <EXERCISE>
     <LABEL NAME="ex:alternate-frame-representation"/>
-    Instead of representing a frame as a pair of lists, we can represent a frame
-    as a list of bindings, where each binding is a symbol-value pair. Rewrite the
+    Instead of representing a frame as a pair of <SPLITINLINE><SCHEME>lists</SCHEME><PYTHON>linked lists</PYTHON></SPLITINLINE>, we can represent a frame
+    as a <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> of bindings, where each binding is a symbol-value pair. Rewrite the
     environment operations to use this alternative representation.            
   </EXERCISE>
 

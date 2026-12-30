@@ -102,7 +102,7 @@
       </SCHEME>
       <PYTHON>
 	The built-in environment also includes bindings for
-	predeclared constants such as
+	predefined constants such as
 	<INDEX>metacircular evaluator for Python<SUBINDEX><ORDER>math_pi</ORDER><USE>math_pi</USE></SUBINDEX></INDEX>
 	<PYTHONINLINE>math_pi</PYTHONINLINE>.
 	The environment in which the program is evaluated is the
@@ -210,7 +210,7 @@ print(the_global_environment)
 	as <SCHEMEINLINE>apply</SCHEMEINLINE> can identify and apply them using
 	the functions <PYTHONINLINE>is_built_in_function</PYTHONINLINE>
 	and <PYTHONINLINE>apply_built_in_function</PYTHONINLINE>.  We
-	have chosen to represent a built-in function as a list beginning with
+	have chosen to represent a built-in function as a linked list beginning with
 	the string <PYTHONINLINE>'built_in'</PYTHONINLINE> and
 	containing a function in the underlying Python that implements that
 	built-in function.
@@ -223,7 +223,7 @@ print(the_global_environment)
 	  <EXPECTED>True</EXPECTED>
 	  <PYTHON>
 def is_built_in_function(fun):
-    return is_tagged_list(fun, 'built_in')
+    return is_tagged_llist(fun, 'built_in')
 <SHORT_SPACE/>
 def built_in_implementation(fun):
     return head(tail(fun))
@@ -258,7 +258,7 @@ print(is_built_in_function(my_built_in_plus))
       <SCHEME>procedures</SCHEME>
       <PYTHON>functions</PYTHON>
     </SPLITINLINE>
-    from a list:<FOOTNOTE>Any
+    from a <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE>:<FOOTNOTE>Any
     <SPLITINLINE>
       <SCHEME>procedure</SCHEME>
       <PYTHON>function</PYTHON>
@@ -295,7 +295,7 @@ print(is_built_in_function(my_built_in_plus))
 	<PYTHONINLINE>llist('square', lambda x: x * x)</PYTHONINLINE>
       </PYTHON>
     </SPLITINLINE>
-    in the list of 
+    in the <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> of 
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>primitive-procedures</SCHEMEINLINE>.</SCHEME>
       <PYTHON><PYTHONINLINE>built_in_functions</PYTHONINLINE>.
@@ -467,13 +467,14 @@ print(length(built_in_constants))
 	<SCHEMEINLINE>apply</SCHEMEINLINE> under a different name.
       </SCHEME>
       <PYTHON>
+	<LABEL NAME="foot:vector-array"/>
 	The function <PYTHONINLINE>apply_in_underlying_python</PYTHONINLINE>
 	<INDEX><DECLARATION>apply_in_underlying_python</DECLARATION></INDEX>
 	is a built-in function of the language that applies a given
-	function to the elements of a given list, which serve as the arguments.
+	function to the elements of a given linked list, which serve as the arguments.
 	We also made use of
 	<PYTHONINLINE>apply_in_underlying_python</PYTHONINLINE>
-	to declare the function
+	to define the function
 	<PYTHONINLINE>apply_generic</PYTHONINLINE>
 	in section<SPACE/><REF NAME="sec:data-directed"/>.
       </PYTHON>
@@ -489,8 +490,9 @@ print(length(built_in_constants))
    (primitive-implementation proc) args))
       </SCHEME>
       <PYTHON>
-def apply_built_in_function(fun, arglist):
-    return apply_in_underlying_python(built_in_implementation(fun), arglist)
+def apply_built_in_function(fun, arg_llist):
+    return apply_in_underlying_python(built_in_implementation(fun),
+                                      arg_llist)
 </PYTHON>
     </SNIPPET>
     <SNIPPET PAGE="382" HIDE="yes">
@@ -585,18 +587,40 @@ print(apply_built_in_function(my_built_in_plus, llist(1, 2)))
 	It prints a
 	<INDEX>prompts</INDEX>
 	<INDEX>prompts<SUBINDEX>metacircular evaluator</SUBINDEX></INDEX>
-	<EM>prompt</EM> and reads an input program as a string.
-	It transforms the program string
-	into a tagged-list representation of the statement as described in
+	<EM>prompt</EM> and reads an input program.
+	A program may consist of several lines, so the function
+	<PYTHONINLINE>read_program</PYTHONINLINE> reads lines until it reads
+	an empty one, and returns <PYTHONINLINE>None</PYTHONINLINE> if there
+	is nothing before that:
+	<SNIPPET EVAL="no">
+	  <INDEX><DECLARATION>read_program</DECLARATION></INDEX>
+	  <NAME>read_program</NAME>
+	  <REQUIRES>user_read</REQUIRES>
+	  <PYTHON>
+def read_program(input_prompt):
+    def read_more(program):
+        line = user_read('')
+        if line == '':
+            return program
+        else:
+            return read_more(program + '\n' + line)
+    first_line = user_read(input_prompt)
+    return None if first_line == '' else read_more(first_line)
+	  </PYTHON>
+	</SNIPPET>
+	The driver loop transforms the program string
+	into a tagged-linked-list representation of the statement as described in
 	section<SPACE/><REF NAME="sec:representing-expressions"/><EMDASH/>a
 	process called parsing and accomplished by the built-in function
 	<PYTHONINLINE>parse</PYTHONINLINE>.
-	As when Python runs a program, the only output is what the program
-	prints. The driver loop gets
-	the global environment as argument and evaluates each program with respect
-	to it. Names that the program assigns or defines are added to the global
-	environment and are thus available to the programs that are read in later
-	iterations of the driver loop.
+	It gets the global environment as argument, evaluates each program with
+	respect to it, and prints the result. We precede each printed result by
+	an <EM>output prompt</EM> so as to distinguish the value of the program
+	from other output that may be printed. The value is
+	<PYTHONINLINE>None</PYTHONINLINE> for a program that ends in a
+	definition or an assignment. Names that a program assigns or defines
+	are added to the global environment and are thus available to the
+	programs that are read in later iterations of the driver loop.
 	<SNIPPET PAGE="383">
 	  <INDEX><DECLARATION>driver_loop</DECLARATION><SUBINDEX>for metacircular evaluator</SUBINDEX></INDEX>
 	  <NAME>driver_loop</NAME>
@@ -604,28 +628,33 @@ print(apply_built_in_function(my_built_in_plus, llist(1, 2)))
 	  <REQUIRES>functions_4_1_2</REQUIRES>
 	  <REQUIRES>functions_4_1_3</REQUIRES>
 	  <REQUIRES>functions_4_1_4</REQUIRES>
-	  <REQUIRES>user_read</REQUIRES>
+	  <REQUIRES>read_program</REQUIRES>
+	  <REQUIRES>user_print</REQUIRES>
 	  <EXAMPLE>driver_loop_example</EXAMPLE>
 	  <PYTHON>
 input_prompt = 'M-evaluate input: '
+output_prompt = 'M-evaluate value:'
 def driver_loop(env):
-    input = user_read(input_prompt)
-    if input == '':
+    input = read_program(input_prompt)
+    if is_none(input):
         print('evaluator terminated')
     else:
         program = parse(input)
-        evaluate(program, env)
+        output = evaluate(program, env)
+        user_print(output_prompt, output)
         return driver_loop(env)
 </PYTHON>
 	  <PYTHON_RUN>
 input_prompt = '\nM-evaluate input:\n'
+output_prompt = 'M-evaluate value:'
 def driver_loop(env, history):
     input = user_read(history)
     if input == '':
         print(history + '\n--- session end ---\n')
     else:
         program = parse(input)
-        evaluate(program, env)
+        output = evaluate(program, env)
+        user_print(output_prompt, output)
         new_history = history + input_prompt + input
         return driver_loop(env, new_history)
 'metacircular evaluator loaded'
@@ -673,6 +702,29 @@ def user_read(prompt_string):
       </SCHEME>
     </SNIPPET>
       </SCHEME>
+      <PYTHON>
+	We use a special printing function
+	<PYTHONINLINE>user_print</PYTHONINLINE>, to avoid printing the
+	environment part of a compound function, which may be a very long
+	linked list (or may even contain cycles).
+	<SNIPPET PAGE="383">
+	  <INDEX><DECLARATION>user_print</DECLARATION></INDEX>
+	  <NAME>user_print</NAME>
+	  <PYTHON>
+def user_print(string, value):
+    def prepare(value):
+        if is_compound_function(value):
+            return '&lt;compound-function&gt;'
+        elif is_built_in_function(value):
+            return '&lt;built-in-function&gt;'
+        elif is_pair(value):
+            return pair(prepare(head(value)), prepare(tail(value)))
+        else:
+            return value
+    print(string, prepare(value))
+	  </PYTHON>
+	</SNIPPET>
+      </PYTHON>
     </SPLIT>
   </TEXT>
   <TEXT>
@@ -730,13 +782,15 @@ def append(xs, ys):
 #         return ys
 #     else:
 #         return pair(head(xs), append(tail(xs), ys))
-# M-evaluate value:
-# None
+# M-evaluate value: None
 # M-evaluate input:
 # append(llist('a', 'b', 'c'), llist('d', 'e', 'f'))
 # M-evaluate value:
 # ['a', ['b', ['c', ['d', ['e', ['f', None]]]]]]
 </PYTHON_RUN>
+      <PYTHON_OUTPUT>
+M-evaluate value: None
+      </PYTHON_OUTPUT>
     </SNIPPET>
     <SNIPPET POSTPADDING="no">
       <NAME>meta_append_example</NAME>
@@ -757,7 +811,7 @@ def append(xs, ys):
 M-evaluate input:    
       </PYTHON_PROMPT>
       <PYTHON>
-print(append(llist('a', 'b', 'c'), llist('d', 'e', 'f')))
+append(llist('a', 'b', 'c'), llist('d', 'e', 'f'))
       </PYTHON>
       <PYTHON_RUN>
 # press the Run button to start the driver loop
@@ -768,11 +822,11 @@ print(append(llist('a', 'b', 'c'), llist('d', 'e', 'f')))
 #     else:
 #         return pair(head(xs), append(tail(xs), ys))
 # M-evaluate input:
-# print(append(llist('a', 'b', 'c'), llist('d', 'e', 'f')))
-# ['a', ['b', ['c', ['d', ['e', ['f', None]]]]]]
+# append(llist('a', 'b', 'c'), llist('d', 'e', 'f'))
+# M-evaluate value: ['a', ['b', ['c', ['d', ['e', ['f', None]]]]]]
 </PYTHON_RUN>
       <PYTHON_OUTPUT>
-['a', ['b', ['c', ['d', ['e', ['f', None]]]]]]
+M-evaluate value: ['a', ['b', ['c', ['d', ['e', ['f', None]]]]]]
       </PYTHON_OUTPUT>
     </SNIPPET>
   </TEXT>

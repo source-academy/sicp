@@ -34,16 +34,15 @@
   (if (symbol? s) (list s) (caddr s)))
       </SCHEME>
       <PYTHON>
-function registers_needed(s) {
-    return is_string(s) ? null : head(s);
-}
-function registers_modified(s) {
-    return is_string(s) ? null : head(tail(s));
-}
-function instructions(s) {
-    return is_string(s) ? list(s) : head(tail(tail(s)));
-}
-      </PYTHON>
+def registers_needed(s):
+    return None if is_string(s) else head(s)
+<SHORT_SPACE/>
+def registers_modified(s):
+    return None if is_string(s) else head(tail(s))
+<SHORT_SPACE/>
+def instructions(s):
+    return llist(s) if is_string(s) else head(tail(tail(s)))
+</PYTHON>
     </SNIPPET>
     and to determine whether a given
     sequence needs or modifies a given register we use the predicates
@@ -59,13 +58,12 @@ function instructions(s) {
   (memq reg (registers-modified seq)))
       </SCHEME>
       <PYTHON>
-function needs_register(seq, reg) {
-    return ! is_null(member(reg, registers_needed(seq)));
-}
-function modifies_register(seq, reg) {
-    return ! is_null(member(reg, registers_modified(seq)));
-}
-      </PYTHON>
+def needs_register(seq, reg):
+    return not is_none(member(reg, registers_needed(seq)))
+<SHORT_SPACE/>
+def modifies_register(seq, reg):
+    return not is_none(member(reg, registers_modified(seq)))
+</PYTHON>
     </SNIPPET>
     In terms of these predicates and selectors, we can implement the
     various instruction sequence combiners used throughout the compiler.
@@ -185,16 +183,15 @@ function modifies_register(seq, reg) {
   (append-seq-list seqs))
       </SCHEME>
       <PYTHON>
-function append_instruction_sequences(seq1, seq2) {
+def append_instruction_sequences(seq1, seq2):
     return make_instruction_sequence(
-               list_union(registers_needed(seq1),
-                          list_difference(registers_needed(seq2),
-                                          registers_modified(seq1))),
-               list_union(registers_modified(seq1),
-                          registers_modified(seq2)),
-               append(instructions(seq1), instructions(seq2)));
-}
-      </PYTHON>
+               llist_union(registers_needed(seq1),
+                           llist_difference(registers_needed(seq2),
+                                         registers_modified(seq1))),
+               llist_union(registers_modified(seq1),
+                           registers_modified(seq2)),
+               append(instructions(seq1), instructions(seq2)))
+</PYTHON>
     </SNIPPET>
   </TEXT>
   <TEXT>
@@ -207,8 +204,8 @@ function append_instruction_sequences(seq1, seq2) {
     represented as lists, similar to the (unordered) set representation
     described in section<SPACE/><REF NAME="sec:representing-sets"/>:
     <SNIPPET EVAL="no">
-      <INDEX><DECLARATION>list_union</DECLARATION></INDEX>
-      <INDEX><DECLARATION>list_difference</DECLARATION></INDEX>
+      <INDEX><DECLARATION>llist_union</DECLARATION></INDEX>
+      <INDEX><DECLARATION>llist_difference</DECLARATION></INDEX>
       <NAME>list_union</NAME>
       <SCHEME>
 (define (list-union s1 s2)
@@ -223,21 +220,22 @@ function append_instruction_sequences(seq1, seq2) {
                     (list-difference (cdr s1) s2)))))
       </SCHEME>
       <PYTHON>
-function list_union(s1, s2) {
-    return is_null(s1)
-           ? s2
-           : is_null(member(head(s1), s2))
-           ? pair(head(s1), list_union(tail(s1), s2))
-           : list_union(tail(s1), s2);
-}
-function list_difference(s1, s2) {
-    return is_null(s1)
-           ? null
-           : is_null(member(head(s1), s2))
-           ? pair(head(s1), list_difference(tail(s1), s2))
-           : list_difference(tail(s1), s2);
-}
-      </PYTHON>
+def llist_union(s1, s2):
+    if is_none(s1):
+        return s2
+    elif is_none(member(head(s1), s2)):
+        return pair(head(s1), llist_union(tail(s1), s2))
+    else:
+        return llist_union(tail(s1), s2)
+<SHORT_SPACE/>
+def llist_difference(s1, s2):
+    if is_none(s1):
+        return None
+    elif is_none(member(head(s1), s2)):
+        return pair(head(s1), llist_difference(tail(s1), s2))
+    else:
+        return llist_difference(tail(s1), s2)
+</PYTHON>
     </SNIPPET>
   </TEXT>
   <TEXT>
@@ -339,27 +337,26 @@ function list_difference(s1, s2) {
             (preserving (cdr regs) seq1 seq2)))))
       </SCHEME>
       <PYTHON>
-function preserving(regs, seq1, seq2) {
-    if (is_null(regs)) {
-        return append_instruction_sequences(seq1, seq2);
-    } else {
-        const first_reg = head(regs);
-        return needs_register(seq2, first_reg) &amp;&amp;
-               modifies_register(seq1, first_reg)
-               ? preserving(tail(regs),
-                     make_instruction_sequence(
-                         list_union(list(first_reg),
-                                    registers_needed(seq1)),
-                         list_difference(registers_modified(seq1),
-                                         list(first_reg)),
-                         append(list(save(first_reg)),
-                                append(instructions(seq1),
-                                       list(restore(first_reg))))),
-                     seq2)
-               : preserving(tail(regs), seq1, seq2);
-    }
-}
-      </PYTHON>
+def preserving(regs, seq1, seq2):
+    if is_none(regs):
+        return append_instruction_sequences(seq1, seq2)
+    else:
+        first_reg = head(regs)
+        if (needs_register(seq2, first_reg)
+            and modifies_register(seq1, first_reg)):
+            return preserving(tail(regs),
+                       make_instruction_sequence(
+                           llist_union(llist(first_reg),
+                                       registers_needed(seq1)),
+                           llist_difference(registers_modified(seq1),
+                                            llist(first_reg)),
+                           append(llist(save(first_reg)),
+                                  append(instructions(seq1),
+                                         llist(restore(first_reg))))),
+                       seq2)
+        else:
+            return preserving(tail(regs), seq1, seq2)
+</PYTHON>
     </SNIPPET>
   </TEXT>
 
@@ -375,7 +372,7 @@ function preserving(regs, seq1, seq2) {
     is used by
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>compile-lambda</SCHEMEINLINE></SCHEME>
-      <PYTHON><PYTHONINLINE>compile_lambda_expression</PYTHONINLINE>
+      <PYTHON><PYTHONINLINE>compile_function</PYTHONINLINE>
       </PYTHON>
     </SPLITINLINE>
     to append a
@@ -408,13 +405,12 @@ function preserving(regs, seq1, seq2) {
    (append (statements seq) (statements body-seq))))
       </SCHEME>
       <PYTHON>
-function tack_on_instruction_sequence(seq, body_seq) {
+def tack_on_instruction_sequence(seq, body_seq):
     return make_instruction_sequence(
                registers_needed(seq),
                registers_modified(seq),
-               append(instructions(seq), instructions(body_seq)));
-}
-      </PYTHON>
+               append(instructions(seq), instructions(body_seq)))
+</PYTHON>
     </SNIPPET>
   </TEXT>
 
@@ -459,15 +455,14 @@ function tack_on_instruction_sequence(seq, body_seq) {
    (append (statements seq1) (statements seq2))))
       </SCHEME>
       <PYTHON>
-function parallel_instruction_sequences(seq1, seq2) {
+def parallel_instruction_sequences(seq1, seq2):
     return make_instruction_sequence(
-               list_union(registers_needed(seq1),
-                          registers_needed(seq2)),
-               list_union(registers_modified(seq1),
-                          registers_modified(seq2)),
-               append(instructions(seq1), instructions(seq2)));
-}
-      </PYTHON>
+               llist_union(registers_needed(seq1),
+                           registers_needed(seq2)),
+               llist_union(registers_modified(seq1),
+                           registers_modified(seq2)),
+               append(instructions(seq1), instructions(seq2)))
+</PYTHON>
     </SNIPPET>
   </TEXT>
 

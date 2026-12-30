@@ -176,7 +176,7 @@ const indexParsers = {
     }
   },
 
-  //todo
+  // TODO(#1441): the raw LaTeX goes into the search text
   LATEXINLINE: (node, json) => {
     json["text"] += `LATEX: ${node.firstChild.nodeValue}`;
   }

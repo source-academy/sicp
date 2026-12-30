@@ -5,7 +5,7 @@
         Conditionals, Assignments and Definitions
       </SCHEME>
       <PYTHON>
-        Blocks, Assignments, and Declarations
+        Assignments and Function Definitions
       </PYTHON>
     </SPLITINLINE>
   </NAME>
@@ -71,77 +71,20 @@ ev-if-consequent
   </TEXT>
     </SCHEME>
     <PYTHON>
-      <SUBHEADING> 
-        <NAME>Blocks</NAME>
-      </SUBHEADING>
-
-      <INDEX>explicit-control evaluator for Python<SUBINDEX>blocks</SUBINDEX></INDEX>
-      <INDEX>explicit-control evaluator for Python<SUBINDEX>declarations</SUBINDEX></INDEX>
-
-      <TEXT>
-        The body of a block is evaluated with respect to the current environment
-	extended by a frame that binds all local names to the value
-	<PYTHONINLINE>'*unassigned*'</PYTHONINLINE>. We temporarily
-        make use of the <PYTHONINLINE>val</PYTHONINLINE> register to
-	hold the list of all variables declared in the block, which is obtained
-	by 
-	<INDEX>scanning out names<SUBINDEX>in explicit-control evaluator</SUBINDEX></INDEX>
-	<PYTHONINLINE>scan_out_declarations</PYTHONINLINE>
-	from section<SPACE/><REF NAME="sec:core-of-evaluator"/>. The functions
-  <PYTHONINLINE>scan_@out_@declarations</PYTHONINLINE> and
-  <PYTHONINLINE>list_of_unassigned</PYTHONINLINE> are assumed
-  to be available as machine operations.<FOOTNOTE>
-	Footnote<SPACE/><REF NAME="foot:syntax-transformer"/>
-	suggests that an actual implementation would perform
-	syntax transformations before program execution.
-  In the same vein, names declared in blocks should be scanned out
-  in a preprocessing step rather than each time a block is evaluated.
-	</FOOTNOTE>
-	<SNIPPET EVAL="no" LATEX="yes" POSTPADDING="no">
-	  <INDEX><DECLARATION>ev_block</DECLARATION></INDEX>
-	  <PYTHON>
-'ev_block',
-  assign('comp', list(op('block_body'), reg('comp'))),
-  assign('val', list(op('scan_out_declarations'), reg('comp'))),
-
-  save('comp'),    // so we can use it to temporarily hold $\texttt{*unassigned*}$ values
-  assign('comp', list(op('list_of_unassigned'), reg('val'))),
-  assign('env', list(op('extend_environment'),
-                     reg('val'), reg('comp'), reg('env'))),
-  restore('comp'), // the block body
-  go_to(label('eval_dispatch')),
-	  </PYTHON>
-	</SNIPPET>
-      </TEXT>
-      <!-- Removed based on email with subject SICP JS: 5.4 Parse from Julie 2021-02-06 
-      <TEXT>
-    According to section<SPACE/><REF NAME="sec:representing-expressions"/>, all lambda
-    expressions and functions have a block as their body. However,
-    <PYTHONINLINE>compound_apply</PYTHONINLINE> does not jump to
-    <PYTHONINLINE>ev_block</PYTHONINLINE> but to the dispatcher, seemingly an
-    additional hoop. By deferring to the dispatcher rather than using a fixed label, we
-    open up for more flexible parsing, such as forgoing blocks when there are no variable
-    declarations (so no need to scan out declarations), or forgoing sequences where there
-    is only a single statement. If the parser follows the specification in
-    section<SPACE/><REF NAME="sec:representing-expressions"/>,
-    <PYTHONINLINE>compound_apply</PYTHONINLINE> will always jump (via the
-    dispatcher) to <PYTHONINLINE>ev_block</PYTHONINLINE>, and
-    <PYTHONINLINE>ev_block</PYTHONINLINE> will always jump (via the dispatcher) to
-    <PYTHONINLINE>ev_sequence</PYTHONINLINE>.
-      </TEXT>
-      -->
     </PYTHON>
   </SPLIT>
   
+  <SPLIT>
+    <SCHEME>
   <SUBHEADING> 
     <NAME>
-      Assignments and
-      <SPLITINLINE>
-	<SCHEME>definitions</SCHEME>
-	<PYTHON>declarations</PYTHON>
-      </SPLITINLINE>
+      Assignments and definitions
     </NAME>
   </SUBHEADING>
+    </SCHEME>
+    <PYTHON>
+    </PYTHON>
+  </SPLIT>
 
   <TEXT>
     Assignments
@@ -201,21 +144,23 @@ ev-assignment-1
       </SCHEME>
       <PYTHON>
 'ev_assignment',
-  assign('unev', list(op('assignment_symbol'), reg('comp'))),
-  save('unev'), // save variable for later
-  assign('comp', list(op('assignment_value_expression'), reg('comp'))),
+  assign('unev', llist(op('assignment_symbol'), reg('comp'))),
+  save('unev'),  # save name for later
+  assign('comp',
+         llist(op('assignment_value_expression'), reg('comp'))),
   save('env'),
   save('continue'),
   assign('continue', label('ev_assignment_install')),
-  go_to(label('eval_dispatch')), // evaluate assignment value
+  go_to(label('eval_dispatch')),  # evaluate assignment value
 'ev_assignment_install',
   restore('continue'),
   restore('env'),
   restore('unev'),
-  perform(list(op('assign_symbol_value'),
-               reg('unev'), reg('val'), reg('env'))),
+  perform(llist(op('assign_symbol_value'),
+                reg('unev'), reg('val'), reg('env'))),
+  assign('val', constant(None)),
   go_to(reg('continue')),
-      </PYTHON>
+</PYTHON>
     </SNIPPET>
   </TEXT>
 
@@ -225,24 +170,31 @@ ev-assignment-1
         Definitions are handled in a similar way:
       </SCHEME>
       <PYTHON>
-        Declarations
-	<INDEX>explicit-control evaluator for Python<SUBINDEX>declarations</SUBINDEX></INDEX>
-	of variables and constants are handled in a similar way.
-        Note that whereas the value of an assignment is the value that was assigned,
-        the value of a declaration is
-        <PYTHONINLINE>undefined</PYTHONINLINE>. This is handled by
-        setting <PYTHONINLINE>val</PYTHONINLINE> to
-        <PYTHONINLINE>undefined</PYTHONINLINE> before continuing. 
-        As in the metacircular evaluator, we transform a function definition
-        into a constant declaration whose value expression is a lambda expression. This happens at
-        <PYTHONINLINE>ev_function_definition</PYTHONINLINE>, which makes the
-        transformation in place in <PYTHONINLINE>comp</PYTHONINLINE> and
-        falls through to <PYTHONINLINE>ev_declaration</PYTHONINLINE>.
+        A function definition
+        <INDEX>explicit-control evaluator for Python<SUBINDEX>function definitions</SUBINDEX></INDEX>
+        is handled like an assignment whose value is a function, which needs no
+        evaluation of a subexpression. We construct the function object with an
+        operation that does what the metacircular evaluator does for a function
+        definition:
+        <SNIPPET EVAL="no">
+          <INDEX><DECLARATION>function_definition_to_function</DECLARATION></INDEX>
+          <NAME>function_definition_to_function</NAME>
+          <PYTHON>
+def function_definition_to_function(component, env):
+    parameters = function_definition_parameter_symbols(component)
+    body = function_definition_body(component)
+    return make_function(parameters,
+                         local_variables(parameters, body),
+                         global_variables(body),
+                         body,
+                         env)
+          </PYTHON>
+        </SNIPPET>
       </PYTHON>
     </SPLIT>
     <SNIPPET EVAL="no" POSTPADDING="no">
       <INDEX><DECLARATION>ev_function_definition</DECLARATION></INDEX> 
-      <INDEX><DECLARATION>ev_declaration</DECLARATION></INDEX> 
+       
       <SCHEME>
 ev-definition
 (assign unev (op definition-variable) (reg exp))
@@ -263,26 +215,15 @@ ev-definition-1
       </SCHEME>
       <PYTHON>
 'ev_function_definition',
-  assign('comp', 
-         list(op('function_decl_to_constant_decl'), reg('comp'))),
-'ev_declaration',
-  assign('unev', list(op('declaration_symbol'), reg('comp'))),
-  save('unev'), // save declared name
-  assign('comp',
-         list(op('declaration_value_expression'), reg('comp'))),
-  save('env'),
-  save('continue'),
-  assign('continue', label('ev_declaration_assign')),
-  go_to(label('eval_dispatch')), // evaluate declaration value
-'ev_declaration_assign',
-  restore('continue'),
-  restore('env'),
-  restore('unev'),
-  perform(list(op('assign_symbol_value'),
-               reg('unev'), reg('val'), reg('env'))),
-  assign('val', constant(undefined)),
+  assign('unev',
+         llist(op('function_definition_symbol'), reg('comp'))),
+  assign('val', llist(op('function_definition_to_function'),
+                      reg('comp'), reg('env'))),
+  perform(llist(op('assign_symbol_value'),
+                reg('unev'), reg('val'), reg('env'))),
+  assign('val', constant(None)),
   go_to(reg('continue')),
-      </PYTHON>
+</PYTHON>
     </SNIPPET>
   </TEXT>
   
@@ -316,7 +257,7 @@ ev-definition-1
 	while loops, by translating them to applications of a function
 	<PYTHONINLINE>while_loop</PYTHONINLINE>, as shown in
 	exercise<SPACE/><REF NAME="ex:while_loop"/>.
-	You can paste the declaration of the function
+	You can paste the definition of the function
 	<PYTHONINLINE>while_loop</PYTHONINLINE> in front of user programs.
 	You may <QUOTE>cheat</QUOTE> by assuming that the syntax transformer
 	<PYTHONINLINE>while_to_application</PYTHONINLINE> is available

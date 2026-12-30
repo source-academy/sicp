@@ -11,7 +11,7 @@
 
   <SHORT_PAGE lines="3"/>
   <TEXT>
-    We have not yet explained how to load compiled code into the evaluator
+    <SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>interfacing to evaluator</ORDER>interfacing to evaluator</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>running compiled code</ORDER>running compiled code</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>explicit-control evaluator for Scheme</ORDER>explicit-control evaluator for Scheme<SUBINDEX><ORDER>modified for compiled code</ORDER>modified for compiled code</SUBINDEX></SCHEMEINDEX>We have not yet explained how to load compiled code into the evaluator
     machine or how to run it.  We will assume that the explicit-control-evaluator
     machine has been defined as in
     section<SPACE/><REF NAME="sec:running-evaluator"/>, with the additional
@@ -22,7 +22,7 @@
       <JAVASCRIPT>function</JAVASCRIPT>
     </SPLITINLINE>
     <INDEX><USE>compile_and_go</USE></INDEX> 
-    <SPLITINLINE>
+    <SCHEMEINDEX><ORDER>compile-and-go</ORDER><SCHEMEINLINE>compile-and-go</SCHEMEINLINE></SCHEMEINDEX><SPLITINLINE>
       <SCHEME><SCHEMEINLINE>compile-and-go</SCHEMEINLINE></SCHEME>
       <JAVASCRIPT><JAVASCRIPTINLINE>compile_and_go</JAVASCRIPTINLINE>
       </JAVASCRIPT>
@@ -80,6 +80,46 @@ function factorial(n) {
 }
                      `));
       </JAVASCRIPT>
+      <EXPECTED>[1, [2, [1, null]]]</EXPECTED>
+      <JAVASCRIPT_TEST>
+// compiled code runs on a machine of its own, because the evaluator's
+// driver loop needs input
+const machine = make_machine(
+    list("env", "val", "fun", "argl", "continue"),
+    list(list("list", list),
+         list("pair", pair),
+         list("lookup_symbol_value", lookup_symbol_value),
+         list("assign_symbol_value", assign_symbol_value),
+         list("extend_environment", extend_environment),
+         list("extend_block_environment", extend_block_environment),
+         list("make_compiled_function", make_compiled_function),
+         list("compiled_function_env", compiled_function_env),
+         list("compiled_function_entry", compiled_function_entry),
+         list("is_primitive_function", is_primitive_function),
+         list("apply_primitive_function", apply_primitive_function),
+         list("is_falsy", x => ! is_truthy(x))),
+    instructions(compile(parse(`
+{
+    function make_counter() {
+        let n = 0;
+        function count() {
+            n = n + 1;
+            return n;
+        }
+        return count;
+    }
+    const a = make_counter();
+    const b = make_counter();
+    const first = a();
+    const second = a();
+    const other = b();
+    list(first, second, other);
+}
+    `), "val", "next")));
+set_register_contents(machine, "env", the_global_environment);
+start(machine);
+get_register_contents(machine, "val");
+      </JAVASCRIPT_TEST>
       <JAVASCRIPT_OUTPUT>
 EC-evaluate value:
 undefined
@@ -149,7 +189,7 @@ EC-evaluate value:
     in the explicit-control evaluator, in this section we will use
     <QUOTE>compound</QUOTE> to mean interpreted (as opposed to
     compiled).</FOOTNOTE>
-    <SNIPPET EVAL="no">
+    <SCHEMEINDEX><ORDER>apply-dispatch</ORDER><SCHEMEINLINE>apply-dispatch</SCHEMEINLINE><SUBINDEX><ORDER>modified for compiled code</ORDER>modified for compiled code</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>compiled-apply</ORDER><SCHEMEINLINE>compiled-apply</SCHEMEINLINE></SCHEMEINDEX><SNIPPET EVAL="no">
       <INDEX><DECLARATION>apply_dispatch</DECLARATION><SUBINDEX>modified for compiled code</SUBINDEX></INDEX>
       <INDEX><DECLARATION>compiled_apply</DECLARATION></INDEX> 
       <SCHEME>
@@ -242,7 +282,7 @@ compiled-apply
     </SPLITINLINE>
     loop, we
     could use
-    <SNIPPET POSTPADDING="no">
+    <SCHEMEINDEX><ORDER>start-eceval</ORDER><SCHEMEINLINE>start-eceval</SCHEMEINLINE></SCHEMEINDEX><SNIPPET POSTPADDING="no">
       <INDEX><DECLARATION>start_eceval</DECLARATION></INDEX> 
       <NAME>start_eceval</NAME>
       <REQUIRES>compile_and_go</REQUIRES>
@@ -325,7 +365,7 @@ $\texttt{ }\texttt{ }$branch(label("external_entry")), // branches if flag is se
       <SCHEME>procedure:</SCHEME>
       <JAVASCRIPT>function:</JAVASCRIPT>
       </SPLITINLINE>
-      <SNIPPET EVAL="no">
+      <SCHEMEINDEX><ORDER>user-print</ORDER><SCHEMEINLINE>user-print</SCHEMEINLINE><SUBINDEX><ORDER>modified for compiled code</ORDER>modified for compiled code</SUBINDEX></SCHEMEINDEX><SNIPPET EVAL="no">
 	<INDEX><DECLARATION>user_print</DECLARATION><SUBINDEX>modified for compiled code</SUBINDEX></INDEX>
 	<NAME>user_print_2</NAME>
 	<SCHEME>
@@ -374,7 +414,7 @@ function user_print(prompt_string, object) {
 }
       </JAVASCRIPT_RUN>
     </SNIPPET></FOOTNOTE>
-    <SNIPPET EVAL="no">
+    <SCHEMEINDEX><ORDER>external-entry</ORDER><SCHEMEINLINE>external-entry</SCHEMEINLINE></SCHEMEINDEX><SNIPPET EVAL="no">
       <INDEX><DECLARATION>external_entry</DECLARATION></INDEX> 
       <SCHEME>
 external-entry
@@ -386,7 +426,7 @@ external-entry
       <JAVASCRIPT>
 "external_entry",
   perform(list(op("initialize_stack"))),
-  assign("env", list(op("get_current_environment"))),
+  assign("env", list(op("get_global_environment"))),
   assign("continue", label("print_result")),
   go_to(reg("val")),
       </JAVASCRIPT>
@@ -458,9 +498,9 @@ external-entry
 	For the interpreted program to refer to the names that
 	are declared at top level in the compiled program, we
         <INDEX>scanning out declarations<SUBINDEX>in compiler</SUBINDEX></INDEX>	
-	scan out the top-level names and 
-	extend the global environment by binding these names to
-	<JAVASCRIPTINLINE>"*unassigned*"</JAVASCRIPTINLINE>,
+	scan out the top-level names and
+	declare them in the global environment with
+	<JAVASCRIPTINLINE>declare_names</JAVASCRIPTINLINE>,
 	knowing that the compiled code will assign them 
 	the correct values.
       </JAVASCRIPT>
@@ -576,12 +616,11 @@ const eceval_operations =
       list("function_environment", function_environment),
       list("function_body"       , function_body),
       list("extend_environment"  , extend_environment),
+      list("extend_block_environment", extend_block_environment),
       list("make_function"       , make_function),
 
-      list("get_current_environment"
-                                 , get_current_environment),
-      list("set_current_environment"
-                                 , set_current_environment),
+      list("get_global_environment", get_global_environment),
+      list("declare_names"           , declare_names),
 
       // Unsorted
       list("is_function_declaration"  , is_function_declaration),
@@ -604,8 +643,8 @@ const eceval_operations =
 
       list(
         "lookup_symbol_value"        , lookup_symbol_value),
-      list("get_current_environment" , get_current_environment),
-      list("set_current_environment" , set_current_environment),
+      list("get_global_environment", get_global_environment),
+      list("declare_names"           , declare_names),
 
       list("user_read"               , prompt),
       list("user_print"              , user_print),
@@ -629,21 +668,15 @@ list(
       test(list(op("is_null"), reg("comp"))),
       branch(label("evaluator_done")),
       assign("comp", list(op("parse"), reg("comp"))),
-      assign("env", list(op("get_current_environment"))),
-
+      assign("env", list(op("get_global_environment"))),
       assign("val", list(op("scan_out_declarations"), reg("comp"))),
-      save("comp"), // temporarily store to comp
-      assign("comp", list(op("list_of_unassigned"), reg("val"))),
-      assign("env", list(op("extend_environment"), 
-                         reg("val"), reg("comp"), reg("env"))),
-      perform(list(op("set_current_environment"), reg("env"))),
-      restore("comp"),
+      perform(list(op("declare_names"), reg("val"), reg("env"))),
       assign("continue", label("print_result")),
       go_to(label("eval_dispatch")),
 
       "external_entry",
       perform(list(op("initialize_stack"))),
-      assign("env", list(op("get_current_environment"))),
+      assign("env", list(op("get_global_environment"))),
       assign("continue", label("print_result")),
       go_to(reg("val")),
 
@@ -920,13 +953,14 @@ const eceval =
                  eceval_controller);
       </JAVASCRIPT>
     </SNIPPET>
-    <SNIPPET>
+    <SCHEMEINDEX><ORDER>compile-and-go</ORDER><SCHEMEINLINE>compile-and-go</SCHEMEINLINE></SCHEMEINDEX><SNIPPET>
       <INDEX><DECLARATION>compile_and_go</DECLARATION></INDEX>
       <NAME>compile_and_go</NAME>
       <EXAMPLE>compile_and_go_example</EXAMPLE>
       <REQUIRES>headline_4_1_1</REQUIRES>
       <REQUIRES>scan_out_declarations</REQUIRES>
       <REQUIRES>list_of_unassigned</REQUIRES>
+      <REQUIRES>declare_names</REQUIRES>
       <REQUIRES>functions_4_1_2</REQUIRES>
       <REQUIRES>functions_4_1_2</REQUIRES>
       <REQUIRES>functions_4_1_3</REQUIRES>
@@ -943,6 +977,7 @@ const eceval =
       <REQUIRES>compile_conditional</REQUIRES>
       <REQUIRES>compile_sequence</REQUIRES>
       <REQUIRES>make_compiled_function</REQUIRES>
+      <REQUIRES>extend_block_environment</REQUIRES>
       <REQUIRES>compile_lambda</REQUIRES>
       <REQUIRES>compile_lambda_body</REQUIRES>
       <REQUIRES>compile_return</REQUIRES>
@@ -981,12 +1016,8 @@ function compile_and_go(program) {
     const instrs = assemble(instructions(compile(program,
                                                  "val", "return")),
                             eceval);
-    const toplevel_names = scan_out_declarations(program);
-    const unassigneds = list_of_unassigned(toplevel_names);
-    set_current_environment(extend_environment(
-                               toplevel_names,
-                               unassigneds, 
-                               the_global_environment));
+    declare_names(scan_out_declarations(program),
+                  the_global_environment);
     set_register_contents(eceval, "val", instrs);
     set_register_contents(eceval, "flag", true);
     return start(eceval);
@@ -996,7 +1027,7 @@ function compile_and_go(program) {
   </TEXT>
 
   <TEXT>
-    If we have set up
+    <SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>monitoring performance (stack use) of compiled code</ORDER>monitoring performance (stack use) of compiled code</SUBINDEX></SCHEMEINDEX>If we have set up
     <INDEX>compiler for JavaScript<SUBINDEX>monitoring performance (stack use) of compiled code</SUBINDEX></INDEX>
     stack monitoring, as at the end of
     section<SPACE/><REF NAME="sec:running-evaluator"/>, we can examine the
@@ -1051,13 +1082,13 @@ EC-evaluate input:
 factorial(5);
       </JAVASCRIPT>
       <JAVASCRIPT_OUTPUT>
-total pushes = 36 
+total pushes = 35 
 maximum depth = 14
 EC-evaluate value:
 120
       </JAVASCRIPT_OUTPUT>
     </SNIPPET>
-    Compare
+    <SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>explicit-control evaluator vs.</ORDER>explicit-control evaluator vs.</SUBINDEX></SCHEMEINDEX>Compare
     <INDEX>compiler for JavaScript<SUBINDEX>explicit-control evaluator vs.</SUBINDEX></INDEX>
     this example with the evaluation of
     <SPLITINLINE>
@@ -1076,7 +1107,7 @@ EC-evaluate value:
         The interpreted version required 144 pushes and a maximum stack depth of 28.
       </SCHEME>
       <JAVASCRIPT>
-        The interpreted version required 151 pushes and a maximum stack depth of 28.
+        The interpreted version required 144 pushes and a maximum stack depth of 28.
       </JAVASCRIPT>
     </SPLITINLINE>
     This illustrates the optimization that results from our compilation strategy.
@@ -1090,7 +1121,7 @@ EC-evaluate value:
   <INDEX>compiler<SUBINDEX>interpreter vs.</SUBINDEX></INDEX>
 
   <TEXT>
-    With the programs in this section, we can now experiment with the
+    <SCHEMEINDEX><ORDER>compiler</ORDER>compiler<SUBINDEX><ORDER>interpreter vs.</ORDER>interpreter vs.</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>interpreter</ORDER>interpreter<SUBINDEX><ORDER>compiler vs.</ORDER>compiler vs.</SUBINDEX></SCHEMEINDEX>With the programs in this section, we can now experiment with the
     alternative execution strategies of interpretation and
     compilation.<FOOTNOTE>We can do even better by extending the compiler
     to allow compiled code to call interpreted
@@ -1120,7 +1151,7 @@ EC-evaluate value:
     are organized in terms of the machine language, and the compiler is free
     to make optimizations that cut across the higher-level
     abstractions.<FOOTNOTE>Independent of the strategy of execution, we
-    incur significant overhead if we insist that
+    <SCHEMEINDEX><ORDER>error handling</ORDER>error handling<SUBINDEX><ORDER>in compiled code</ORDER>in compiled code</SUBINDEX></SCHEMEINDEX>incur significant overhead if we insist that
     <INDEX>error handling<SUBINDEX>in compiled code</SUBINDEX></INDEX>
     errors encountered in
     execution of a user program be detected and signaled, rather than being
@@ -1134,7 +1165,7 @@ EC-evaluate value:
     programmers to control the extent and type of error checking in the
     compiled code.
     <P/>
-      Compilers for popular languages, such as
+      <SCHEMEINDEX><ORDER>C</ORDER>C<SUBINDEX><ORDER>error handling</ORDER>error handling</SUBINDEX></SCHEMEINDEX>Compilers for popular languages, such as
       <INDEX>C<SUBINDEX>error handling</SUBINDEX></INDEX>
       C and C++,
       put hardly any error-checking operations into
@@ -1144,12 +1175,12 @@ EC-evaluate value:
       critical applications where speed is not a constraint.  Their programs
       lead fast and dangerous lives.  For example, the notorious 
       <INDEX>Internet <QUOTE>Worm</QUOTE></INDEX>
-      <QUOTE>Worm</QUOTE>
+      <QUOTE><SCHEMEINDEX><ORDER>Internet ``Worm''</ORDER>Internet ``Worm''</SCHEMEINDEX>Worm</QUOTE>
       that paralyzed the Internet in 1988 exploited the 
       <INDEX>UNIX</INDEX>
-      UNIX<LATEXINLINE>$^{\textrm{TM}}$</LATEXINLINE>
+      <SCHEMEINDEX><ORDER>UNIX</ORDER>UNIX</SCHEMEINDEX>UNIX<LATEXINLINE>$^{\textrm{TM}}$</LATEXINLINE>
       operating system<APOS/>s failure to check whether the input buffer has
-      overflowed in the finger daemon. (See
+      <SCHEMEINDEX><ORDER>Spafford, Eugene H.</ORDER>Spafford, Eugene H.</SCHEMEINDEX>overflowed in the finger daemon. (See
       <INDEX>Spafford, Eugene H.</INDEX>
       <CITATION NAME="SPA89">Spafford 1989</CITATION>.)
   </FOOTNOTE>
@@ -1157,7 +1188,7 @@ EC-evaluate value:
 
   <TEXT>
     The alternatives of interpretation and compilation also lead to
-    different strategies for
+    <SCHEMEINDEX><ORDER>porting a language</ORDER>porting a language</SCHEMEINDEX>different strategies for
     <INDEX>porting a language</INDEX>
     porting languages to new computers. Suppose
     that we wish to implement
@@ -1212,7 +1243,7 @@ EC-evaluate value:
 
   <EXERCISE>
     <LABEL NAME="ex:measure-factorial-ratio"/>
-    By
+    <SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>monitoring performance (stack use) of compiled code</ORDER>monitoring performance (stack use) of compiled code</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>factorial</ORDER><SCHEMEINLINE>factorial</SCHEMEINLINE><SUBINDEX><ORDER>stack usage, compiled</ORDER>stack usage, compiled</SUBINDEX></SCHEMEINDEX>By
     <INDEX>compiler for JavaScript<SUBINDEX>monitoring performance (stack use) of compiled code</SUBINDEX></INDEX>
     <INDEX><USE>factorial</USE><SUBINDEX>stack usage, compiled</SUBINDEX></INDEX>
     comparing the stack operations used by compiled code to the stack
@@ -1266,10 +1297,25 @@ EC-evaluate value:
 	hand-tailored version?
       </LI>
     </OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      a. For <EM>n</EM> = 2, 3, 4, 5, the compiled <SCHEMEINLINE>factorial</SCHEMEINLINE> makes 13, 19, 25, 31 pushes, with maximum depths 5, 8, 11, 14. The special-purpose machine makes 2, 4, 6, 8 pushes with the same maximum depths.
+      <SNIPPET EVAL="no">
+        <SCHEME>
+                  maximum depth   number of pushes
+interpreted       5n + 3          32n - 16
+compiled          3n - 1          6n + 1
+special-purpose   2n - 2          2n - 2
+        </SCHEME>
+      </SNIPPET>
+      For large <EM>n</EM>, the ratios of compiled to interpreted code are 3/5 for the depth and 6/32, about 0.19, for the pushes. The ratios of the special-purpose machine to the interpreter are 2/5 and 2/32, about 0.06.<P/>
+b. The compiler could open-code the primitive operations (exercise <REF NAME="ex:open-code"/>), use lexical addresses, keep values in registers instead of environments, and recognize that a recursive call refers to the procedure being compiled, so that it can jump to its entry point without looking up the procedure and testing its type.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
-    Carry out an analysis like the one in
+    <SCHEMEINDEX><ORDER>compiler for Scheme</ORDER>compiler for Scheme<SUBINDEX><ORDER>monitoring performance (stack use) of compiled code</ORDER>monitoring performance (stack use) of compiled code</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>fib</ORDER><SCHEMEINLINE>fib</SCHEMEINLINE><SUBINDEX><ORDER>stack usage, compiled</ORDER>stack usage, compiled</SUBINDEX></SCHEMEINDEX>Carry out an analysis like the one in
     exercise<SPACE/><REF NAME="ex:measure-factorial-ratio"/> to determine the
     effectiveness of compiling the tree-recursive
     <INDEX>compiler for JavaScript<SUBINDEX>monitoring performance (stack use) of compiled code</SUBINDEX></INDEX>
@@ -1300,7 +1346,20 @@ function fib(n) {
     approach a limiting value that is independent of
     <LATEXINLINE>$n$</LATEXINLINE>.
     <LABEL NAME="ex:measure-fib-ratio"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SNIPPET EVAL="no">
+        <SCHEME>
+                  maximum depth   number of pushes
+interpreted       5n + 3          56 Fib(n+1) - 40
+compiled          3n - 1          10 Fib(n+1) - 3
+special-purpose   2n - 2          4 Fib(n+1) - 4
+        </SCHEME>
+      </SNIPPET>
+      For large <EM>n</EM>, compiled code needs about 10/56, or 0.18, of the pushes of the interpreter and 3/5 of its stack depth. The special-purpose machine needs about 4/56, or 0.07, of the pushes and 2/5 of the depth.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     This section described how to modify the explicit-control evaluator so
@@ -1441,10 +1500,74 @@ $\texttt{ }\texttt{ }$assign("compapp", label("compound_apply")),
       </JAVASCRIPT>
     </SPLITINLINE>
     <LABEL NAME="ex:compiled-call-interpreted"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <SCHEMEINLINE>compile-procedure-call</SCHEMEINLINE> gets a third branch for compound procedures. The evaluator's <SCHEMEINLINE>compound-apply</SCHEMEINLINE> expects the return address on the stack, so the code saves <SCHEMEINLINE>continue</SCHEMEINLINE> before it jumps there:
+      <SNIPPET>
+        <SCHEME>
+(define (compile-procedure-call target linkage)
+  (let ((primitive-branch (make-label 'primitive-branch))
+        (compound-branch (make-label 'compound-branch))
+        (compiled-branch (make-label 'compiled-branch))
+        (after-call (make-label 'after-call)))
+    (let ((compiled-linkage
+           (if (eq? linkage 'next) after-call linkage)))
+      (append-instruction-sequences
+       (make-instruction-sequence '(proc) '()
+        `((test (op primitive-procedure?) (reg proc))
+          (branch (label ,primitive-branch))
+          (test (op compound-procedure?) (reg proc))
+          (branch (label ,compound-branch))))
+       (parallel-instruction-sequences
+        (append-instruction-sequences
+         compiled-branch
+         (compile-proc-appl target compiled-linkage))
+        (parallel-instruction-sequences
+         (append-instruction-sequences
+          compound-branch
+          (compile-compound-appl target compiled-linkage))
+         (append-instruction-sequences
+          primitive-branch
+          (end-with-linkage linkage
+           (make-instruction-sequence '(proc argl)
+                                      (list target)
+            `((assign ,target
+                      (op apply-primitive-procedure)
+                      (reg proc)
+                      (reg argl))))))))
+       after-call))))
+
+(define (compile-compound-appl target linkage)
+  (cond ((and (eq? target 'val) (not (eq? linkage 'return)))
+         (make-instruction-sequence '(proc) all-regs
+          `((assign continue (label ,linkage))
+            (save continue)
+            (goto (reg compapp)))))
+        ((and (not (eq? target 'val))
+              (not (eq? linkage 'return)))
+         (let ((proc-return (make-label 'proc-return)))
+           (make-instruction-sequence '(proc) all-regs
+            `((assign continue (label ,proc-return))
+              (save continue)
+              (goto (reg compapp))
+              ,proc-return
+              (assign ,target (reg val))
+              (goto (label ,linkage))))))
+        ((and (eq? target 'val) (eq? linkage 'return))
+         (make-instruction-sequence '(proc continue) all-regs
+          '((save continue)
+            (goto (reg compapp)))))
+        (else
+         (error "return linkage, target not val - - COMPILE"
+                target))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
-    The
+    <SCHEMEINDEX><ORDER>compile-and-run</ORDER><SCHEMEINLINE>compile-and-run</SCHEMEINLINE></SCHEMEINDEX>The
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>compile-and-go</SCHEMEINLINE></SCHEME>
       <JAVASCRIPT><JAVASCRIPTINLINE>compile_and_go</JAVASCRIPTINLINE>
@@ -1517,7 +1640,33 @@ EC-Eval value:
       </JAVASCRIPT_OUTPUT>
     </SNIPPET>
     <LABEL NAME="ex:5_51"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      The compiled code for the expression is assembled into the evaluator machine and executed like a subroutine: compiled with linkage <SCHEMEINLINE>return</SCHEMEINLINE>, it runs in the environment in <SCHEMEINLINE>env</SCHEMEINLINE> and returns to the label in <SCHEMEINLINE>continue</SCHEMEINLINE>.
+      <SNIPPET>
+        <SCHEME>
+(define (compile-and-run? exp)
+  (tagged-list? exp 'compile-and-run))
+
+(define (compile-and-assemble expression)
+  (assemble (statements (compile expression 'val 'return))
+            eceval))
+
+(define (compile-and-run-expression exp)
+  (text-of-quotation (cadr exp)))
+        </SCHEME>
+      </SNIPPET>
+      <SCHEMEINLINE>eval-dispatch</SCHEMEINLINE> gets a test for <SCHEMEINLINE>compile-and-run?</SCHEMEINLINE> before the test for applications, which branches to
+      <SNIPPET>
+        <SCHEME>
+ev-compile-and-run
+  (assign val (op compile-and-run-expression) (reg exp))
+  (assign val (op compile-and-assemble) (reg val))
+  (goto (reg val))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     As an alternative to using the explicit-control evaluator<APOS/>s
@@ -1551,10 +1700,32 @@ EC-Eval value:
     <SCHEMEINLINE>assemble</SCHEMEINLINE> as <QUOTE>register-machine
     operations.</QUOTE>
     <LABEL NAME="ex:read-compile-execute"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      With <SCHEMEINLINE>compile-and-assemble</SCHEMEINLINE> of exercise <REF NAME="ex:5_51"/> as an operation, the machine needs only the following controller, in addition to the code that compiled procedures rely on:
+      <SNIPPET>
+        <SCHEME>
+read-compile-execute-print-loop
+  (perform (op initialize-stack))
+  (perform
+   (op prompt-for-input) (const ";;; RCEP input:"))
+  (assign exp (op read))
+  (assign val (op compile-and-assemble) (reg exp))
+  (assign env (op get-global-environment))
+  (assign continue (label print-result))
+  (goto (reg val))
+print-result
+  (perform (op announce-output) (const ";;; RCEP value:"))
+  (perform (op user-print) (reg val))
+  (goto (label read-compile-execute-print-loop))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
-    Use the compiler to compile the
+    <SCHEMEINDEX><ORDER>metacircular evaluator for Scheme</ORDER>metacircular evaluator for Scheme<SUBINDEX><ORDER>compilation of</ORDER>compilation of</SUBINDEX></SCHEMEINDEX>Use the compiler to compile the
     <INDEX>metacircular evaluator for JavaScript<SUBINDEX>compilation of</SUBINDEX></INDEX>
     metacircular evaluator of
     section<SPACE/><REF NAME="sec:mc-eval"/> and run this program using the
@@ -1578,10 +1749,34 @@ EC-Eval value:
     levels of interpretation, but getting all the details to work is an
     instructive exercise.
     <LABEL NAME="ex:5_53"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      We put the definitions of the evaluator of section <REF NAME="sec:mc-eval"/>, together with the call <SCHEMEINLINE>(driver-loop)</SCHEMEINLINE>, into a <SCHEMEINLINE>begin</SCHEMEINLINE>, and pass it to <SCHEMEINLINE>compile-and-go</SCHEMEINLINE>. A few things need attention:<P/>
+The evaluator uses <SCHEMEINLINE>let</SCHEMEINLINE>, so the compiler needs a clause <SCHEMEINLINE>((let? exp) (compile (let->combination exp) target linkage))</SCHEMEINLINE>.<P/>
+<SCHEMEINLINE>map</SCHEMEINLINE> takes a procedure as argument, so it cannot be a primitive of the machine that applies compiled procedures. We define it in the program:
+      <SNIPPET>
+        <SCHEME>
+(define (map proc items)
+  (if (null? items)
+      '()
+      (cons (proc (car items))
+            (map proc (cdr items)))))
+        </SCHEME>
+      </SNIPPET>
+      The names <SCHEMEINLINE>eval</SCHEMEINLINE> and <SCHEMEINLINE>apply</SCHEMEINLINE> now refer to the procedures of the evaluator. The global environment of the machine must therefore provide <SCHEMEINLINE>apply-in-underlying-scheme</SCHEMEINLINE> as a primitive, along with the other procedures that the evaluator uses, such as <SCHEMEINLINE>read</SCHEMEINLINE>, <SCHEMEINLINE>display</SCHEMEINLINE>, <SCHEMEINLINE>list</SCHEMEINLINE>, <SCHEMEINLINE>set-car!</SCHEMEINLINE>, <SCHEMEINLINE>symbol?</SCHEMEINLINE> and <SCHEMEINLINE>error</SCHEMEINLINE>.<P/>
+When the compiled program evaluates <SCHEMEINLINE>car</SCHEMEINLINE> to build its table of primitive procedures, it gets the machine's representation of that primitive, not the underlying procedure. <SCHEMEINLINE>apply-in-underlying-scheme</SCHEMEINLINE> therefore has to take the implementation out of it:
+      <SNIPPET>
+        <SCHEME>
+(define (apply-in-underlying-scheme proc args)
+  (apply (primitive-implementation proc) args))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
-    Develop a rudimentary implementation of
+    <SCHEMEINDEX><ORDER>C</ORDER>C<SUBINDEX><ORDER>Scheme interpreter written in</ORDER>Scheme interpreter written in</SUBINDEX></SCHEMEINDEX>Develop a rudimentary implementation of
     <SPLITINLINE>
       <SCHEME>Scheme</SCHEME>
       <JAVASCRIPT>JavaScript</JAVASCRIPT>
@@ -1594,10 +1789,15 @@ EC-Eval value:
     provide appropriate storage-allocation routines and other runtime
     support.
     <LABEL NAME="ex:interp-in-C"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The translation of the evaluator is direct: the registers become global variables, each label becomes a case of a <SCHEMEINLINE>switch</SCHEMEINLINE> (or a function that returns the next one, so that the C stack does not grow), <SCHEMEINLINE>continue</SCHEMEINLINE> holds such a case, and <SCHEMEINLINE>save</SCHEMEINLINE> and <SCHEMEINLINE>restore</SCHEMEINLINE> operate on an array. Most of the work is in the runtime support: a representation of typed data, a reader and a printer, the primitives, and a garbage collector as described in section <REF NAME="sec:storage-allocation"/>, for which the registers and the stack are the roots. GitHub user <LINK address="https://github.com/hjcapple/reading-sicp/tree/master/chapter_5/exercise_5_51">hjcapple</LINK> has written such an implementation in C.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
-    As a counterpoint to exercise<SPACE/><REF NAME="ex:interp-in-C"/>, modify
+    <SCHEMEINDEX><ORDER>C</ORDER>C<SUBINDEX><ORDER>compiling Scheme into</ORDER>compiling Scheme into</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>C</ORDER>C<SUBINDEX><ORDER>Scheme interpreter written in</ORDER>Scheme interpreter written in</SUBINDEX></SCHEMEINDEX><SCHEMEINDEX><ORDER>metacircular evaluator for Scheme</ORDER>metacircular evaluator for Scheme<SUBINDEX><ORDER>compilation of</ORDER>compilation of</SUBINDEX></SCHEMEINDEX>As a counterpoint to exercise<SPACE/><REF NAME="ex:interp-in-C"/>, modify
     the compiler so that it compiles 
     <SPLITINLINE>
       <SCHEME>Scheme procedures</SCHEME>
@@ -1615,7 +1815,12 @@ EC-Eval value:
     </SPLITINLINE>  
     interpreter written in C.
     <LABEL NAME="ex:compiler-in-C"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The compiler can keep its structure and produce C statements instead of register-machine instructions: a label becomes a case of a <SCHEMEINLINE>switch</SCHEMEINLINE> or a function, <SCHEMEINLINE>assign</SCHEMEINLINE> becomes an assignment, <SCHEMEINLINE>test</SCHEMEINLINE> and <SCHEMEINLINE>branch</SCHEMEINLINE> become an <SCHEMEINLINE>if</SCHEMEINLINE>, and the operations become calls to functions of the runtime support of exercise <REF NAME="ex:interp-in-C"/>. Constants such as symbols and quoted lists have to be constructed by the generated program before it starts. GitHub user <LINK address="https://github.com/hjcapple/reading-sicp/tree/master/chapter_5/exercise_5_52">hjcapple</LINK> has written such a compiler and applied it to the metacircular evaluator.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>compiler for JavaScript<SUBINDEX>interfacing to evaluator<CLOSE/></SUBINDEX></INDEX>
   <INDEX>compiler for JavaScript<SUBINDEX>running compiled code<CLOSE/></SUBINDEX></INDEX>

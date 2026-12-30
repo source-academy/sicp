@@ -91,6 +91,7 @@ const validTags = new Set([
   "FOOTNOTE",
   "H2",
   "INDEX",
+  "SCHEMEINDEX",
   "IMAGE",
   "LABEL",
   "LINK",

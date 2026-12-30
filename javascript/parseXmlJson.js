@@ -163,7 +163,7 @@ const processTextFunctions = {
   // Text tags: tag that is parsed as text
   "#text": (node, obj) => {
     // ignore the section/subsection tags at the end of chapter/section files
-    if (!node.nodeValue.match(/&(\w|\.|\d)+;/)) {
+    if (!node.nodeValue.match(/&[\w.]+;/)) {
       const body = node.nodeValue;
       if (body.trim()) {
         processText(body, obj);
@@ -499,6 +499,38 @@ export const processTextJson = (node, obj) => {
   return false;
 };
 
+// Objects followed by whitespace in the source. A text node of whitespace only
+// is dropped, so the space is put back when the next object is added.
+const spaceAfter = new WeakSet();
+
+const INLINE_TAGS = new Set([
+  "JAVASCRIPTINLINE",
+  "PYTHONINLINE",
+  "SCHEMEINLINE",
+  "LATEX",
+  "EM",
+  "B",
+  "TT",
+  "LINK",
+  "REF"
+]);
+
+const restoreSpace = (obj, prevSibling, next) => {
+  if (!spaceAfter.delete(prevSibling)) return;
+  if (prevSibling["tag"] === "#text") {
+    if (!/\s$/.test(prevSibling["body"]) && !/^\s/.test(next["body"] ?? "")) {
+      prevSibling["body"] += " ";
+    }
+  } else if (next["tag"] === "#text") {
+    if (!/^\s/.test(next["body"])) next["body"] = " " + next["body"];
+  } else if (
+    INLINE_TAGS.has(prevSibling["tag"]) &&
+    INLINE_TAGS.has(next["tag"])
+  ) {
+    obj.push({ tag: "#text", body: " " });
+  }
+};
+
 export const recursiveProcessTextJson = (node, obj, prevSibling = false) => {
   if (!node) return;
 
@@ -543,6 +575,7 @@ export const recursiveProcessTextJson = (node, obj, prevSibling = false) => {
     const child = next["child"];
 
     // handle first element of child
+    restoreSpace(obj, prevSibling, child[0]);
     if (child[0]["tag"] === "#text" && prevSibling["tag"] === "#text") {
       prevSibling["body"] += child[0]["body"];
     } else {
@@ -555,15 +588,25 @@ export const recursiveProcessTextJson = (node, obj, prevSibling = false) => {
       prevSibling = child[i];
     }
   } else if (next["tag"] === "#text" && prevSibling["tag"] === "#text") {
+    restoreSpace(obj, prevSibling, next);
     // Join 2 adjacent objects if they are both text
     prevSibling["body"] += next["body"];
   } else if (next["tag"] || next["child"]) {
+    restoreSpace(obj, prevSibling, next);
     obj.push(next);
 
     prevSibling = next;
   } else if (!prevSibling) {
     // no previous sibling
     prevSibling = next;
+  }
+
+  if (
+    node.nodeName === "#text" &&
+    !node.nodeValue.trim() &&
+    typeof prevSibling === "object"
+  ) {
+    spaceAfter.add(prevSibling);
   }
 
   return recursiveProcessTextJson(node.nextSibling, obj, prevSibling);

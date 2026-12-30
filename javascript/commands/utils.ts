@@ -11,7 +11,7 @@ export const createMain = (
   outputDir: string,
   parseType: string
 ) => {
-  // TODO: Use fs-extra to auto create subfolders
+  // TODO(#1435): Use fs-extra to auto create subfolders
   if (!fs.existsSync(outputDir)) {
     fs.mkdirSync(outputDir);
   }
@@ -32,7 +32,7 @@ export const createMain = (
 
   // for latex version only
   // create the root <edition>.tex file (sicpjs.tex / sicpy.tex)
-  // FIXME: Remove any
+  // FIXME(#1435): Remove any
   //
   // Chapters are always brought in with \include (never \input): index.ts
   // now generates every chapter's .tex fragment unconditionally for pdf, and

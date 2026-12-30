@@ -228,7 +228,8 @@ print(evaluate(my_program, the_empty_environment))
       </SCHEME>
       <PYTHON>
     elif is_application(component):
-        return apply(actual_value(function_expression(component), env),
+        return apply(
+            actual_value(function_expression(component), env),
                      arg_expressions(component), env)
 </PYTHON>
       <PYTHON_RUN>
@@ -238,7 +239,8 @@ def evaluate(component, env):
     elif is_name(component):
         return lookup_symbol_value(symbol_of_name(component), env)
     elif is_application(component):
-        return apply(actual_value(function_expression(component), env),
+        return apply(
+            actual_value(function_expression(component), env),
                      arg_expressions(component), env)
     elif is_operator_combination(component):
         return evaluate(operator_combination_to_application(component),
@@ -247,8 +249,9 @@ def evaluate(component, env):
         return eval_conditional(component, env)
     elif is_lambda_expression(component):
         return make_function(lambda_parameter_symbols(component),
-                             make_return_statement(lambda_body(component)),
-                             env)
+            None, None,
+            make_return_statement(lambda_body(component)),
+            env)
     elif is_sequence(component):
         return eval_sequence(sequence_statements(component), env)
     elif is_return_statement(component):
@@ -416,20 +419,20 @@ print(apply(plus,
       <PYTHON>
 def apply(fun, args, env):
     if is_built_in_function(fun):
-        return apply_built_in_function(fun, list_of_arg_values(args, env))
+        return apply_built_in_function(fun,
+                                       llist_of_arg_values(args, env))
+<ALLOW_BREAK/>
     elif is_compound_function(fun):
-        body = function_body(fun)
-        globals = global_variables(body)
-        others = append(globals, nonlocal_variables(body))
-        locals = filter(lambda symbol: is_none(member(symbol, others)),
-                        assigned_variables(body))
-        unassigned_markers = map(lambda symbol: '*unassigned*', locals)
+        locals = function_locals(fun)
+        globals = function_globals(fun)
+        unassigned_markers = map(lambda symbol: '*unassigned*',
+                                 locals)
         global_markers = map(lambda symbol: '*global*', globals)
-        result = evaluate(body,
+        result = evaluate(function_body(fun),
                           extend_environment(
                               append(function_parameters(fun),
                                      append(locals, globals)),
-                              append(list_of_delayed_args(args, env),
+                              append(llist_of_delayed_args(args, env),
                                      append(unassigned_markers,
                                             global_markers)),
                               function_environment(fun)))
@@ -450,7 +453,7 @@ def apply(fun, args, env):
 	<SCHEMEINLINE>list-of-values</SCHEMEINLINE>
       </SCHEME>
       <PYTHON>
-	<PYTHONINLINE>list_of_values</PYTHONINLINE>
+	<PYTHONINLINE>llist_of_values</PYTHONINLINE>
       </PYTHON>
     </SPLITINLINE>
     from section<SPACE/><REF NAME="sec:core-of-evaluator"/>,
@@ -460,7 +463,7 @@ def apply(fun, args, env):
 	<SCHEMEINLINE>list-of-delayed-args</SCHEMEINLINE>
       </SCHEME>
       <PYTHON>
-	<PYTHONINLINE>list_of_delayed_args</PYTHONINLINE>
+	<PYTHONINLINE>llist_of_delayed_args</PYTHONINLINE>
       </PYTHON>
     </SPLITINLINE>
     delays the arguments instead of evaluating them, and
@@ -469,7 +472,7 @@ def apply(fun, args, env):
 	<SCHEMEINLINE>list-of-arg-values</SCHEMEINLINE>
       </SCHEME>
       <PYTHON>
-	<PYTHONINLINE>list_of_arg_values</PYTHONINLINE>
+	<PYTHONINLINE>llist_of_arg_values</PYTHONINLINE>
       </PYTHON>
     </SPLITINLINE>
     uses
@@ -491,8 +494,8 @@ def apply(fun, args, env):
       </PYTHON>
     </SPLITINLINE>
     <SNIPPET EVAL="no">
-      <INDEX><DECLARATION>list_of_arg_values</DECLARATION></INDEX> 
-      <INDEX><DECLARATION>list_of_delayed_args</DECLARATION></INDEX> 
+      <INDEX><DECLARATION>llist_of_arg_values</DECLARATION></INDEX> 
+      <INDEX><DECLARATION>llist_of_delayed_args</DECLARATION></INDEX> 
       <NAME>list_of_arg_values</NAME>
       <REQUIRES>map</REQUIRES>
       <SCHEME>
@@ -511,9 +514,9 @@ def apply(fun, args, env):
                                   env))))
       </SCHEME>
       <PYTHON>
-def list_of_arg_values(exps, env):
+def llist_of_arg_values(exps, env):
     return map(lambda exp: actual_value(exp, env), exps)
-def list_of_delayed_args(exps, env):
+def llist_of_delayed_args(exps, env):
     return map(lambda exp: delay_it(exp, env), exps)
 </PYTHON>
     </SNIPPET>
@@ -610,7 +613,8 @@ def eval_conditional(component, env):
       <REQUIRES>functions_4_1_2</REQUIRES>
       <REQUIRES>functions_4_1_3</REQUIRES>
       <REQUIRES>functions_4_1_4</REQUIRES>
-      <REQUIRES>user_read</REQUIRES>
+      <REQUIRES>read_program</REQUIRES>
+      <REQUIRES>user_print</REQUIRES>
       <EXAMPLE>driver_loop_lazy_example</EXAMPLE>
       <SCHEME>
 (define input-prompt ";;; L-Eval input:")
@@ -627,24 +631,28 @@ def eval_conditional(component, env):
       </SCHEME>
       <PYTHON>
 input_prompt = 'L-evaluate input: '
+output_prompt = 'L-evaluate value:'
 def driver_loop(env):
-    input = user_read(input_prompt)
-    if input == '':
+    input = read_program(input_prompt)
+    if is_none(input):
         print('evaluator terminated')
     else:
         program = parse(input)
-        evaluate(program, env)
+        output = actual_value(program, env)
+        user_print(output_prompt, output)
         return driver_loop(env)
 </PYTHON>
       <PYTHON_RUN>
 input_prompt = '\nL-evaluate input:\n'
+output_prompt = 'L-evaluate value:'
 def driver_loop(env, history):
     input = user_read(history)
     if input == '':
         print(history + '\n--- session end ---\n')
     else:
         program = parse(input)
-        evaluate(program, env)
+        output = actual_value(program, env)
+        user_print(output_prompt, output)
         new_history = history + input_prompt + input
         return driver_loop(env, new_history)
 'lazy evaluator loaded'
@@ -684,8 +692,8 @@ driver_loop(the_global_environment, '--- session start ---')
 # def try_me(a, b):
 #     return 1 if a == 0 else b
 # L-evaluate input:
-# print(try_me(0, head(None)))
-# 1
+# try_me(0, head(None))
+# L-evaluate value: 1
 </PYTHON_RUN>
     </SNIPPET>
     <SNIPPET EVAL="no">
@@ -703,6 +711,9 @@ L-evaluate input:
 def try_me(a, b):
     return 1 if a == 0 else b
 </PYTHON>
+      <PYTHON_OUTPUT>
+L-evaluate value: None
+      </PYTHON_OUTPUT>
     </SNIPPET>
     <SNIPPET EVAL="no" POSTPADDING="no">
       <SCHEMEOUTPUT>
@@ -715,10 +726,10 @@ def try_me(a, b):
 L-evaluate input:
       </PYTHON_PROMPT>
       <PYTHON>
-print(try_me(0, head(None)))
+try_me(0, head(None))
 </PYTHON>
       <PYTHON_OUTPUT>
-1
+L-evaluate value: 1
       </PYTHON_OUTPUT>
     </SNIPPET>
   </TEXT>
@@ -779,7 +790,7 @@ def force_it(obj):
   </TEXT>
 
   <TEXT>
-    One easy way to package an expression with an environment is to make a list
+    One easy way to package an expression with an environment is to make a <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE>
     containing the expression and the environment. Thus, we create a thunk as
     follows:
     <SNIPPET>
@@ -801,7 +812,7 @@ def force_it(obj):
 def delay_it(exp, env):
     return llist('thunk', exp, env)
 def is_thunk(obj):
-    return is_tagged_list(obj, 'thunk')
+    return is_tagged_llist(obj, 'thunk')
 def thunk_exp(thunk):
     return head(tail(thunk))
 <SHORT_SPACE/>
@@ -900,7 +911,7 @@ def thunk_env(thunk):
       </SCHEME>
       <PYTHON>
 def is_evaluated_thunk(obj):
-    return is_tagged_list(obj, 'evaluated_thunk')
+    return is_tagged_llist(obj, 'evaluated_thunk')
 def thunk_value(evaluated_thunk):
     return head(tail(evaluated_thunk))
 <ALLOW_BREAK/>
@@ -987,14 +998,14 @@ driver_loop(the_global_environment, '--- session start ---')
 # L-evaluate input:
 # w = id(id(10))
 # L-evaluate input:
-# print(count)
-# &lt;response&gt;
+# count
+# L-evaluate value: &lt;response&gt;
 # L-evaluate input:
-# print(w)
-# &lt;response&gt;
+# w
+# L-evaluate value: &lt;response&gt;
 # L-evaluate input:
-# print(count)
-# &lt;response&gt;
+# count
+# L-evaluate value: &lt;response&gt;
 </PYTHON_RUN>
   </SNIPPET>
   <SNIPPET EVAL="no" LATEX="yes">
@@ -1008,10 +1019,10 @@ response
 L-evaluate input:
     </PYTHON_PROMPT>
     <PYTHON>
-print(count)
+count
     </PYTHON>
     <PYTHON_OUTPUT>
-<METAPHRASE>response</METAPHRASE>
+L-evaluate value: <METAPHRASE>response</METAPHRASE>
     </PYTHON_OUTPUT>
   </SNIPPET>
   <SNIPPET EVAL="no" LATEX="yes">
@@ -1025,10 +1036,10 @@ response
 L-evaluate input:
     </PYTHON_PROMPT>
     <PYTHON>
-print(w)
+w
     </PYTHON>
     <PYTHON_OUTPUT>
-<METAPHRASE>response</METAPHRASE>
+L-evaluate value: <METAPHRASE>response</METAPHRASE>
     </PYTHON_OUTPUT>
   </SNIPPET>
   <SNIPPET EVAL="no" LATEX="yes" POSTPADDING="no">
@@ -1042,10 +1053,10 @@ response
 L-evaluate input:
     </PYTHON_PROMPT>
     <PYTHON>
-print(count)
+count
     </PYTHON>
     <PYTHON_OUTPUT>
-<METAPHRASE>response</METAPHRASE>
+L-evaluate value: <METAPHRASE>response</METAPHRASE>
     </PYTHON_OUTPUT>
   </SNIPPET>
   </EXERCISE>
@@ -1136,11 +1147,11 @@ driver_loop(the_global_environment, '--- session start ---')
 # def square(x):
 #     return x * x
 # L-evaluate input:
-# print(square(id(10)))
-# &lt;response&gt;
+# square(id(10))
+# L-evaluate value: &lt;response&gt;
 # L-evaluate input:
-# print(count)
-# &lt;response&gt;
+# count
+# L-evaluate value: &lt;response&gt;
 </PYTHON_RUN>
     </SNIPPET>
     <SNIPPET EVAL="no" LATEX="yes">
@@ -1148,10 +1159,10 @@ driver_loop(the_global_environment, '--- session start ---')
 L-evaluate input:
       </PYTHON_PROMPT>
       <PYTHON>
-print(square(id(10)))
+square(id(10))
       </PYTHON>
       <PYTHON_OUTPUT>
-<METAPHRASE>response</METAPHRASE>
+L-evaluate value: <METAPHRASE>response</METAPHRASE>
       </PYTHON_OUTPUT>
     </SNIPPET>
     <SNIPPET EVAL="no" LATEX="yes">
@@ -1159,10 +1170,10 @@ print(square(id(10)))
 L-evaluate input:
       </PYTHON_PROMPT>
       <PYTHON>
-print(count)
+count
       </PYTHON>
       <PYTHON_OUTPUT>
-<METAPHRASE>response</METAPHRASE>
+L-evaluate value: <METAPHRASE>response</METAPHRASE>
       </PYTHON_OUTPUT>
     </SNIPPET>
     Give the responses both when the evaluator memoizes and when it does not.
@@ -1316,6 +1327,7 @@ for_each(print, llist(57, 321, 88))
 57
 321
 88
+L-evaluate value: None
           </PYTHON_OUTPUT>
         </SNIPPET>
 	Explain why Ben is right about the behavior of

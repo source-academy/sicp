@@ -72,13 +72,13 @@
 (accumulate + 0 (filter odd? (enumerate-interval 0 n)))
       </SCHEME>
       <PYTHON>
-reduce((x, y) => x + y,
+reduce(lambda x, y: x + y,
        0,
        filter(is_odd, enumerate_interval(0, n)))
       </PYTHON>
     </SNIPPET>
-    constructs two lists: the enumeration and the result of filtering
-    the enumeration.  When the accumulation is complete, these lists are
+    constructs two linked lists: the enumeration and the result of filtering
+    the enumeration.  When the accumulation is complete, these linked lists are
     no longer needed, and the allocated memory can be reclaimed.  If we
     can arrange to collect all the garbage periodically, and if this turns
     out to recycle memory at about the same rate at which we construct new
@@ -110,7 +110,7 @@ reduce((x, y) => x + y,
       <PYTHON><PYTHONINLINE>tail</PYTHONINLINE></PYTHON>
     </SPLITINLINE>
     operations starting from the pointers that are currently in the machine
-    registers.<FOOTNOTE>We assume here that the stack is represented as a list
+    registers.<FOOTNOTE>We assume here that the stack is represented as a linked list
     as described in section<SPACE/><REF NAME="sec:memory-as-vectors"/>, so that
     items on the stack are accessible via the pointer in the stack
     register.</FOOTNOTE>  Any memory cell that is not so accessible may be
@@ -213,9 +213,9 @@ reduce((x, y) => x + y,
     <INDEX><USE>root</USE> register</INDEX>
     <SCHEMEINLINE>root</SCHEMEINLINE> that contains a pointer to a structure
     that eventually points at all accessible data.  This can be arranged by
-    storing the contents of all the machine registers in a preallocated list
+    storing the contents of all the machine registers in a preallocated linked list
     pointed at by <SCHEMEINLINE>root</SCHEMEINLINE> just before starting
-    garbage collection.<FOOTNOTE>This list of
+    garbage collection.<FOOTNOTE>This linked list of
     registers does not
     include
     the registers used by the storage-allocation
@@ -508,9 +508,10 @@ gc-loop
       </SCHEME>
       <PYTHON>
 'gc_loop',
-  test(list(op('==='), reg('scan'), reg('free'))),
+  test(llist(op('=='), reg('scan'), reg('free'))),
   branch(label('gc_flip')),
-  assign('old', list(op('vector_ref'), reg('new_heads'), reg('scan'))),
+  assign('old', llist(op('vector_ref'), 
+                     reg('new_heads'), reg('scan'))),
   assign('relocate_continue', label('update_head')),
   go_to(label('relocate_old_result_in_new')),
       </PYTHON>
@@ -563,17 +564,17 @@ update-cdr
       </SCHEME>
       <PYTHON>
 'update_head',
-  perform(list(op('vector_set'), 
+  perform(llist(op('vector_set'), 
                reg('new_heads'), reg('scan'), reg('new'))),
-  assign('old', list(op('vector_ref'), 
+  assign('old', llist(op('vector_ref'), 
                      reg('new_tails'), reg('scan'))),
   assign('relocate_continue', label('update_tail')),
   go_to(label('relocate_old_result_in_new')),
 
 'update_tail',
-  perform(list(op('vector_set'), 
+  perform(llist(op('vector_set'), 
                reg('new_tails'), reg('scan'), reg('new'))),
-  assign('scan', list(op('+'), reg('scan'), constant(1))),
+  assign('scan', llist(op('+'), reg('scan'), constant(1))),
   go_to(label('gc_loop')),
       </PYTHON>
     </SNIPPET>
@@ -736,37 +737,38 @@ already-moved
       </SCHEME>
       <PYTHON>
 'relocate_old_result_in_new',
-  test(list(op('is_pointer_to_pair'), reg('old'))),
+  test(llist(op('is_pointer_to_pair'), reg('old'))),
   branch(label('pair')),
   assign('new', reg('old')),
   go_to(reg('relocate_continue')),
+<ALLOW_BREAK/>
 'pair',
-  assign('oldht', list(op('vector_ref'), 
+  assign('oldht', llist(op('vector_ref'), 
                        reg('the_heads'), reg('old'))),
-  test(list(op('is_broken_heart'), reg('oldht'))),
+  test(llist(op('is_broken_heart'), reg('oldht'))),
   branch(label('already_moved')),
-  assign('new', reg('free')),     // new location for pair
-  // Update $\texttt{free}$ pointer
-  assign('free', list(op('+'), reg('free'), constant(1))),
-  // Copy the head and tail to new memory
-  perform(list(op('vector_set'),
+  assign('new', reg('free')),  # new location for pair
+  # Update $\texttt{free}$ pointer
+  assign('free', llist(op('+'), reg('free'), constant(1))),
+  # Copy the head and tail to new memory
+  perform(llist(op('vector_set'),
                reg('new_heads'), reg('new'),
                reg('oldht'))),
-  assign('oldht', list(op('vector_ref'), 
+  assign('oldht', llist(op('vector_ref'), 
                        reg('the_tails'), reg('old'))),
-  perform(list(op('vector_set'),
+  perform(llist(op('vector_set'),
                reg('new_tails'), reg('new'),
                reg('oldht'))),
-  // Construct the broken heart
-  perform(list(op('vector_set'),
+  # Construct the broken heart
+  perform(llist(op('vector_set'),
                reg('the_heads'), reg('old'),
                constant('broken_heart'))),
-  perform(list(op('vector_set'),
+  perform(llist(op('vector_set'),
                reg('the_tails'), reg('old'),
                reg('new'))),
   go_to(reg('relocate_continue')),
 'already_moved',
-  assign('new', list(op('vector_ref'), 
+  assign('new', llist(op('vector_ref'), 
                      reg('the_tails'), reg('old'))),
   go_to(reg('relocate_continue')),
       </PYTHON>
@@ -815,908 +817,688 @@ already-moved
       (assign new-cars (reg temp))
       </SCHEME>
       <PYTHON_RUN>
-// TYPED POINTERS
+# TYPED POINTERS
 
-const NUMBER_TYPE = 'number';
-const BOOL_TYPE = 'bool';
-const STRING_TYPE = 'string';
-const PTR_TYPE = 'ptr';
-const PROG_TYPE = 'prog';
-const NULL_TYPE = 'null';
-const UNDEFINED_TYPE = 'undefined';
-const NO_VALUE_YET_TYPE = '*unassigned*';
-const BROKEN_HEART_TYPE = 'broken_heart';
+NUMBER_TYPE = 'number'
+BOOL_TYPE = 'bool'
+STRING_TYPE = 'string'
+PTR_TYPE = 'ptr'
+PROG_TYPE = 'prog'
+NULL_TYPE = 'null'
+NO_VALUE_YET_TYPE = '*unassigned*'
+BROKEN_HEART_TYPE = 'broken_heart'
 
-function make_ptr_ptr(idx) {
-    return pair(PTR_TYPE, idx);
-}
+def make_ptr_ptr(idx):
+    return pair(PTR_TYPE, idx)
 
-function make_null_ptr() {
-    return pair(NULL_TYPE, null);
-}
+def make_null_ptr():
+    return pair(NULL_TYPE, None)
 
-function make_no_value_yet_ptr() {
-    return pair(NO_VALUE_YET_TYPE, null);
-}
+def make_no_value_yet_ptr():
+    return pair(NO_VALUE_YET_TYPE, None)
 
-function make_prog_ptr(idx) {
-    return pair(PROG_TYPE, idx);
-}
+def make_prog_ptr(idx):
+    return pair(PROG_TYPE, idx)
 
-function make_broken_heart_ptr() {
-    return pair(BROKEN_HEART_TYPE, null);
-}
+def make_broken_heart_ptr():
+    return pair(BROKEN_HEART_TYPE, None)
 
-function get_elem_type(elem) {
-    return is_number(elem) ? NUMBER_TYPE :
-        is_boolean(elem) ? BOOL_TYPE :
-        is_string(elem) ? STRING_TYPE :
-        is_null(elem) ? NULL_TYPE :
-        is_undefined(elem) ? UNDEFINED_TYPE :
-        error('invalid typed elem', elem);
-}
+def get_elem_type(elem):
+    if is_boolean(elem):
+        return BOOL_TYPE
+    elif is_number(elem):
+        return NUMBER_TYPE
+    elif is_string(elem):
+        return STRING_TYPE
+    elif is_none(elem):
+        return NULL_TYPE
+    else:
+        return error(elem, 'invalid typed elem')
 
-function wrap_ptr(elem) {
-    return pair(get_elem_type(elem), elem);
-}
+def wrap_ptr(elem):
+    return pair(get_elem_type(elem), elem)
 
-function unwrap_ptr(ptr) {
-    return tail(ptr);
-}
+def unwrap_ptr(ptr):
+    return tail(ptr)
 
-function is_ptr(ptr) {
-    return is_pair(ptr) &amp;&amp;
-        !is_pair(head(ptr)) &amp;&amp;
-        !is_pair(tail(ptr)) &amp;&amp;
-        (head(ptr) === NUMBER_TYPE ||
-        head(ptr) === BOOL_TYPE ||
-        head(ptr) === STRING_TYPE ||
-        head(ptr) === PTR_TYPE ||
-        head(ptr) === NULL_TYPE ||
-        head(ptr) === UNDEFINED_TYPE ||
-        head(ptr) === PROG_TYPE ||
-        head(ptr) === NO_VALUE_YET_TYPE ||
-        head(ptr) === BROKEN_HEART_TYPE);
-}
+def is_ptr(ptr):
+    return (is_pair(ptr) and
+            not is_pair(head(ptr)) and
+            not is_pair(tail(ptr)) and
+            (head(ptr) == NUMBER_TYPE or
+             head(ptr) == BOOL_TYPE or
+             head(ptr) == STRING_TYPE or
+             head(ptr) == PTR_TYPE or
+             head(ptr) == NULL_TYPE or
+             head(ptr) == PROG_TYPE or
+             head(ptr) == NO_VALUE_YET_TYPE or
+             head(ptr) == BROKEN_HEART_TYPE))
 
-function is_number_ptr(ptr) {
-    return is_ptr(ptr) &amp;&amp; head(ptr) === NUMBER_TYPE;
-}
+def is_number_ptr(ptr):
+    return is_ptr(ptr) and head(ptr) == NUMBER_TYPE
 
-function is_bool_ptr(ptr) {
-    return is_ptr(ptr) &amp;&amp; head(ptr) === BOOL_TYPE;
-}
+def is_bool_ptr(ptr):
+    return is_ptr(ptr) and head(ptr) == BOOL_TYPE
 
-function is_string_ptr(ptr) {
-    return is_ptr(ptr) &amp;&amp; head(ptr) === STRING_TYPE;
-}
+def is_string_ptr(ptr):
+    return is_ptr(ptr) and head(ptr) == STRING_TYPE
 
-function is_ptr_ptr(ptr) {
-    return is_ptr(ptr) &amp;&amp; head(ptr) === PTR_TYPE;
-}
+def is_ptr_ptr(ptr):
+    return is_ptr(ptr) and head(ptr) == PTR_TYPE
 
-function is_null_ptr(ptr) {
-    return is_ptr(ptr) &amp;&amp; head(ptr) === NULL_TYPE;
-}
+def is_null_ptr(ptr):
+    return is_ptr(ptr) and head(ptr) == NULL_TYPE
 
-function is_undefined_ptr(ptr) {
-    return is_ptr(ptr) &amp;&amp; head(ptr) === UNDEFINED_TYPE;
-}
+def is_prog_ptr(ptr):
+    return is_ptr(ptr) and head(ptr) == PROG_TYPE
 
-function is_prog_ptr(ptr) {
-    return is_ptr(ptr) &amp;&amp; head(ptr) === PROG_TYPE;
-}
+def is_no_value_yet_ptr(ptr):
+    return is_ptr(ptr) and head(ptr) == NO_VALUE_YET_TYPE
 
-function is_no_value_yet_ptr(ptr) {
-    return is_ptr(ptr) &amp;&amp; head(ptr) === NO_VALUE_YET_TYPE;
-}
+def is_broken_heart_ptr(ptr):
+    return is_ptr(ptr) and head(ptr) == BROKEN_HEART_TYPE
 
-function is_broken_heart_ptr(ptr) {
-    return is_ptr(ptr) &amp;&amp; head(ptr) === BROKEN_HEART_TYPE;
-}
+# Primitive functions and constants
 
-// Primitive functions and constants
+primitive_function_names_arities = llist(
+    pair('print', 1),
+    pair('error', 1),
+    pair('+', 2),
+    pair('-', 2),
+    pair('*', 2),
+    pair('/', 2),
+    pair('%', 2),
+    pair('==', 2),
+    pair('!=', 2),
+    pair('&lt;', 2),
+    pair('&lt;=', 2),
+    pair('&gt;', 2),
+    pair('&gt;=', 2),
+    pair('not', 1),
+    pair('or', 2),
+    pair('and', 2))
 
-const primitive_function_names_arities = list(
-       pair('display', 1),
-       pair('error', 1),
-       pair('+', 2),
-       pair('-', 2),
-       pair('*', 2),
-       pair('/', 2),
-       pair('%', 2),
-       pair('===', 2),
-       pair('!==', 2),
-       pair('&lt;', 2),
-       pair('&lt;=', 2),
-       pair('&gt;', 2),
-       pair('&gt;=', 2),
-       pair('!', 1),
-       pair('||', 2),
-       pair('&amp;&amp;', 2)
-);
+built_in_constants = llist(
+    llist('None', None),
+    llist('math_pi', math_pi))
 
-const built_in_constants = list(
-       list('undefined', undefined),
-       list('math_PI'  , math_PI)
-      );
-       
-function make_primitive_function(impl) {
-    return list('built_in', impl);
-}
+def make_primitive_function(impl):
+    return llist('built_in', impl)
 
-function setup_environment() {
-    const primitive_function_names =
-        map(head, primitive_function_names_arities);
-    const primitive_function_values =
-        map(name => pair(make_primitive_function(name), false),
-            primitive_function_names);
-    const primitive_constant_names =
-        map(head, built_in_constants);
-    const built_in_constant_values =
-        map(f => pair(head(tail(f)), false),
-            built_in_constants);
-    return pair(pair(
-               append(primitive_function_names, 
-                      primitive_constant_names),
-               append(primitive_function_values, 
-                      built_in_constant_values)),
-               null);
-}
+def setup_environment():
+    primitive_function_names = map(head, primitive_function_names_arities)
+    primitive_function_values = map(
+        lambda name: pair(make_primitive_function(name), False),
+        primitive_function_names)
+    primitive_constant_names = map(head, built_in_constants)
+    built_in_constant_values = map(
+        lambda f: pair(head(tail(f)), False),
+        built_in_constants)
+    return pair(pair(append(primitive_function_names,
+                            primitive_constant_names),
+                     append(primitive_function_values,
+                            built_in_constant_values)),
+                None)
 
-function flatten_list_to_vectors(the_heads, the_tails, lst,
-                                 make_ptr_fn, starting_index) {
-    let free = starting_index;
-    function helper(lst) {
-        if (!is_pair(lst)) {
-            return wrap_ptr(lst);
-        } else {
-            const index = free;
-            free = free + 1;
-            const elem = head(lst);
-            the_heads[index] = helper(elem);
-            the_tails[index] = helper(tail(lst));
-            return make_ptr_fn(index);
-        }
-    }
-    helper(lst);
-    return free;
-}
+def flatten_llist_to_vectors(the_heads, the_tails, lst,
+                             make_ptr_fn, starting_index):
+    free = starting_index
+    def helper(lst):
+        nonlocal free
+        if not is_pair(lst):
+            return wrap_ptr(lst)
+        else:
+            index = free
+            free = free + 1
+            elem = head(lst)
+            the_heads[index] = helper(elem)
+            the_tails[index] = helper(tail(lst))
+            return make_ptr_fn(index)
+    helper(lst)
+    return free
 
-// MACHINE
-function get_contents(register) {
-    return register('get');
-}
+# MACHINE
 
-function set_contents(register, value) {
-    return register('set')(value);
-}
+def get_contents(register):
+    return register('get')
 
-function make_stack() {
-    let stack = null;
+def set_contents(register, value):
+    return register('set')(value)
 
-    function push(x) { 
-        stack = pair(x, stack); 
-        return 'done';
-    }
+def make_stack():
+    stack = None
+    def push(x):
+        nonlocal stack
+        stack = pair(x, stack)
+        return 'done'
+    def pop():
+        nonlocal stack
+        if is_none(stack):
+            error('empty stack -- pop')
+        else:
+            top = head(stack)
+            stack = tail(stack)
+            return top
+    def initialize():
+        nonlocal stack
+        stack = None
+        return 'done'
+    def dispatch(message):
+        if message == 'push':
+            return push
+        elif message == 'pop':
+            return pop()
+        elif message == 'initialize':
+            return initialize()
+        elif message == 'stack':
+            return stack
+        else:
+            return error('unknown request -- stack', message)
+    return dispatch
 
-    function pop() {
-        if (is_null(stack)) {
-            error('empty stack -- pop');
+def make_new_machine():
+    SIZE = make_register('SIZE')
+    pc = make_register('pc')
+    flag = make_register('flag')
+    stack = make_stack()
+    stack_reassign_proc = make_register('stack_reassign_proc')
+    free = make_register('free')
+    root = make_register('root')
+    root_populate_proc = make_register('root_populate_proc')
+    root_restore_proc = make_register('root_restore_proc')
+    gc_registers = llist(
+        llist('free', free),
+        llist('scan', make_register('scan')),
+        llist('old', make_register('old')),
+        llist('new', make_register('new')),
+        llist('relocate_continue', make_register('relocate_continue')),
+        llist('temp', make_register('temp')),
+        llist('oldht', make_register('oldht')))
+    exp = make_register('exp')
+    env = make_register('env')
+    evaluator_registers = llist(
+        llist('exp', exp),
+        llist('env', env),
+        llist('val', make_register('val')),
+        llist('continue', make_register('continue')),
+        llist('fun', make_register('fun')),
+        llist('argl', make_register('argl')),
+        llist('unev', make_register('unev')),
+        llist('fun', make_register('fun')))
+    aux_registers = llist(
+        llist('res', make_register('val')),
+        llist('err', make_register('err')),
+        llist('a', make_register('a')),
+        llist('b', make_register('b')),
+        llist('c', make_register('c')),
+        llist('d', make_register('d')),
+        llist('e', make_register('e')),
+        llist('f', make_register('f')))
+    the_heads = make_register('the_heads')
+    the_tails = make_register('the_tails')
+    set_contents(the_heads, make_vector())
+    set_contents(the_tails, make_vector())
+    new_heads = make_register('new_heads')
+    new_tails = make_register('new_tails')
+    set_contents(new_heads, make_vector())
+    set_contents(new_tails, make_vector())
+    prog_heads = make_register('prog_heads')
+    prog_tails = make_register('prog_tails')
+    the_instruction_sequence = None
+    the_ops = llist(llist('initialize_stack',
+                          lambda: stack('initialize')))
+    the_ops = append(the_ops, vector_ops)
+    register_table = llist(llist('SIZE', SIZE),
+                           llist('pc', pc),
+                           llist('flag', flag),
+                           llist('root', root),
+                           llist('root_populate_proc', root_populate_proc),
+                           llist('root_restore_proc', root_restore_proc),
+                           llist('stack_reassign_proc', stack_reassign_proc),
+                           llist('the_heads', the_heads),
+                           llist('the_tails', the_tails),
+                           llist('new_heads', new_heads),
+                           llist('new_tails', new_tails),
+                           llist('prog_heads', prog_heads),
+                           llist('prog_tails', prog_tails))
+    register_table = append(register_table, gc_registers)
+    register_table = append(register_table, evaluator_registers)
+    register_table = append(register_table, aux_registers)
 
-        } else {
-            const top = head(stack);
-            stack = tail(stack);
-            return top;
-        }
-    }
-
-    function initialize() {
-        stack = null;
-        return 'done';
-    }
-
-    function dispatch(message) {
-        return message === 'push'
-               ? push
-               : message === 'pop'
-               ? pop()
-               : message === 'initialize'
-               ? initialize()
-               : message === 'stack'
-               ? stack
-               : error('unknown request -- stack', message);
-    }
-
-    return dispatch;
-}
-
-function make_new_machine() {
-    const SIZE = make_register('SIZE');
-    const pc = make_register('pc');
-    const flag = make_register('flag');
-    const stack = make_stack();
-    const stack_reassign_proc = make_register('stack_reassign_proc');
-    const free = make_register('free');
-    const root = make_register('root');
-    const root_populate_proc = make_register('root_populate_proc');
-    const root_restore_proc = make_register('root_restore_proc');
-    const gc_registers = list(
-        list('free', free),
-        list('scan', make_register('scan')),
-        list('old', make_register('old')),
-        list('new', make_register('new')),
-        list('relocate_continue', make_register('relocate_continue')),
-        list('temp', make_register('temp')),
-        list('oldht', make_register('oldht'))
-    );
-    const exp = make_register('exp');
-    const env = make_register('env');
-    const evaluator_registers = list(
-        list('exp', exp),
-        list('env', env),
-        list('val', make_register('val')),
-        list('continue', make_register('continue')),
-        list('fun', make_register('fun')),
-        list('argl', make_register('argl')),
-        list('unev', make_register('unev')),
-        list('fun', make_register('fun'))
-    );
-    const aux_registers = list(
-        list('res', make_register('val')),
-        list('err', make_register('err')),
-        list('a', make_register('a')),
-        list('b', make_register('b')),
-        list('c', make_register('c')),
-        list('d', make_register('d')),
-        list('e', make_register('e')),
-        list('f', make_register('f'))
-    );
-    const the_heads = make_register('the_heads');
-    const the_tails = make_register('the_tails');
-    set_contents(the_heads, make_vector());
-    set_contents(the_tails, make_vector());
-    const new_heads = make_register('new_heads');
-    const new_tails = make_register('new_tails');
-    set_contents(new_heads, make_vector());
-    set_contents(new_tails, make_vector());
-    const prog_heads = make_register('prog_heads');
-    const prog_tails = make_register('prog_tails');
-    let the_instruction_sequence = null;
-    let the_ops = list(list('initialize_stack',
-                            () => stack('initialize')));
-    the_ops = append(the_ops, vector_ops);
-    let register_table =
-          list(list('SIZE', SIZE),
-               list('pc', pc),
-               list('flag', flag),
-               list('root', root),
-               list('root_populate_proc', root_populate_proc),
-               list('root_restore_proc', root_restore_proc),
-               list('stack_reassign_proc', stack_reassign_proc),
-               list('the_heads', the_heads),
-               list('the_tails', the_tails),
-               list('new_heads', new_heads),
-               list('new_tails', new_tails),
-               list('prog_heads', prog_heads),
-               list('prog_tails', prog_tails));
-    register_table = append(register_table, gc_registers);
-    register_table = append(register_table, evaluator_registers);
-    register_table = append(register_table, aux_registers);
-
-    function start() {
-        const root_registers = 
-                append(aux_registers, evaluator_registers);
-        set_contents(pc, the_instruction_sequence);
+    def start():
+        root_registers = append(aux_registers, evaluator_registers)
+        set_contents(pc, the_instruction_sequence)
         set_contents(free,
-                     make_ptr_ptr(flatten_list_to_vectors(
-                                    the_heads('get'),
-                                    the_tails('get'),
-                                    setup_environment(), 
-                                    make_ptr_ptr,
-                                    length(root_registers))));
-        set_contents(env, make_ptr_ptr(length(root_registers)));
-        function root_populate_proc_fn() {
-            const root_ptr = free('get');
-            root('set')(root_ptr);
-            let register_list = root_registers;
-            while (!is_null(register_list)) {
-                const content = head(tail(head(register_list)))('get');
-                const index = unwrap_ptr(free('get'));
-                the_heads('get')[index] = 
-                  content === '*unassigned*'
-                  ? make_null_ptr() : content;
-                free('set')(make_ptr_ptr(index + 1));
-                the_tails('get')[index] = free('get');
-                register_list = tail(register_list);
-            }
-            the_tails('get')[unwrap_ptr(free('get')) - 1] =
-              make_null_ptr();
-        }
-        function root_restore_proc_fn() {
-            let root_ptr = root('get');
-            let register_list = root_registers;
-            while (!is_null(register_list)) {
-                const index = unwrap_ptr(root_ptr);
-                const value = the_heads('get')[index];
-                head(tail(head(register_list)))('set')(value);
-                root_ptr = the_tails('get')[index];
-                register_list = tail(register_list);
-            }
-        }
-        function stack_reassign_proc_fn() {
-            let local_stack = stack('stack');
-            while (!is_null(local_stack)) {
-                const value = head(local_stack);
-                if (is_ptr_ptr(value)) {
-                    const index = unwrap_ptr(value);
-                    const new_ptr = the_tails('get')[index];
-                    set_head(local_stack, new_ptr);
-                } else {}
-                local_stack = tail(local_stack);
-            }
-        }
-        set_contents(root_populate_proc, root_populate_proc_fn);
-        set_contents(root_restore_proc, root_restore_proc_fn);
-        set_contents(stack_reassign_proc, stack_reassign_proc_fn);
-        return execute();  
-    } 
-    function allocate_register(name) {
-        if (is_undefined(assoc(name, register_table))) {
-        register_table = pair(list(name, make_register(name)),
-                              register_table);
-        } else {
-            error('multiply defined register', name);
-        }
-        return 'register allocated';
-    }
-    function lookup_register(name) {
-        const val = assoc(name, register_table);
-        return is_undefined(val)
-               ? error('unknown register', name)
-               : head(tail(val));
-    }
-    function execute() {
-        const insts = get_contents(pc);
-        if (is_null(insts)) {
-            return 'done';
-        } else {
-            const proc = inst_execution_fun(head(insts));
-            proc(); 
-            return execute();
-        }
-    }
-    function dispatch(message) {
-        return message === 'start'
-               ? start
-               : message === 'install_instruction_sequence'
-               ? seq => { the_instruction_sequence = seq; }
-               : message === 'allocate_register'
-               ? allocate_register
-               : message === 'get_register'
-               ? lookup_register
-               : message === 'install_operations'
-               ? ops => { the_ops = append(the_ops, ops); }
-               : message === 'stack'
-               ? stack
-               : message === 'operations'
-               ? the_ops
-               : error('unknown request -- machine', message);
-    }
-    return dispatch;
-}
-
-function make_machine(register_names, ops, controller) {
-    const machine = make_new_machine();
-
-    map(reg_name => machine('allocate_register')(reg_name), register_names);
-    machine('install_operations')(ops);
-    machine('install_instruction_sequence')(assemble(controller, machine));
-
-    return machine;
-}
-
-function start(machine) {
-    return machine('start')();
-}
-
-function get_register_contents(machine, register_name) {
-    return get_contents(get_register(machine, register_name));
-}
-
-function set_register_contents(machine, register_name, value) {
-    set_contents(get_register(machine, register_name), value);
-    return 'done';
-}
-
-function get_register(machine, reg_name) {
-    return machine('get_register')(reg_name);
-}
-
-
-// ASSEMBLER
-
-function assemble(controller, machine) {
-    function receive(insts, labels) {
-        update_insts(insts, labels, machine);
-        return insts;
-    }
-    
-    return extract_labels(controller, receive);
-}
-
-function extract_labels(text, receive) {
-    function helper(insts, labels) { 
-        const next_inst = head(text);
-
-        return is_string(next_inst)
-               ? receive(insts, pair(make_label_entry(next_inst, insts), labels))
-               : receive(pair(make_inst(next_inst), insts), labels);
-    }
-
-    return is_undefined(text) || is_null(text)
-           ? receive(null, null)
-           : extract_labels(tail(text), helper);
-}
-
-function update_insts(insts, labels, machine) {
-    const pc = get_register(machine, 'pc');
-    const flag = get_register(machine, 'flag');
-    const stack = machine('stack');
-    const ops = machine('operations');
-
-    const set_iep = set_inst_execution_fun;
-    const make_ep = make_execution_function;
-    return map(i => set_iep(i,
-                            make_ep(inst_controller_instruction(i),
-                                    labels,
-                                    machine,
-                                    pc,
-                                    flag,
-                                    stack,
-                                    ops)),
-               insts);
-}
-
-function make_inst(inst_controller_instruction) {
-    return pair(inst_controller_instruction, null);
-}
-
-function inst_controller_instruction(inst) {
-    return head(inst);
-}
-
-function inst_execution_fun(inst) {
-    return tail(inst);
-}
-
-function set_inst_execution_fun(inst, fun) {
-    set_tail(inst, fun);
-}
-
-function make_label_entry(label_name, insts) {
-    return pair(label_name, insts);
-}
-
-function lookup_label(labels, label_name) {
-    const val = assoc(label_name, labels);
-
-    return is_undefined(val)
-           ? error('undefined label -- assemble', label_name)
-           : tail(val);
-}
-
-function make_execution_function(inst, labels, machine, pc, flag, stack, ops) {
-    const x = head(inst);
-
-    return x === 'assign'
-           ? make_assign_ef(inst, machine, labels, ops, pc)
-           : x === 'test'
-           ? make_test_ef(inst, machine, labels, ops, flag, pc)
-           : x === 'branch'
-           ? make_branch_ef(inst, machine, labels, flag, pc)
-           : x === 'go_to'
-           ? make_go_to_ef(inst, machine, labels, pc)
-           : x === 'save'
-           ? make_save_ef(inst, machine, stack, pc)
-           : x === 'restore'
-           ? make_restore_ef(inst, machine, stack, pc)
-           : x === 'perform'
-           ? make_perform_ef(inst, machine, labels, ops, pc)
-           : x === 'dump_memory' // Added to allow printing the memory vectors
-           ? () => {
-               display(stringify(get_register_contents(machine, 'the_heads')));
-               display(stringify(get_register_contents(machine, 'the_tails')));
-               advance_pc(pc);
-           }
-           : error('unknown instruction type -- assemble', inst);
-}
-
-function make_assign_ef(inst, machine, labels, operations, pc) {
-    const target = get_register(machine, assign_reg_name(inst));
-    const value_exp = assign_value_exp(inst);
-    const value_fun = is_operation_exp(value_exp)
-          ? make_operation_exp_ef(value_exp, machine, labels, operations)
-          : make_primitive_exp_ef(value_exp, machine, labels);
-
-    function perform_assign() {
-        set_contents(target, value_fun());
-        advance_pc(pc); 
-    }
-
-    return perform_assign;
-}
-
-function assign_reg_name(assign_instruction) {
-    return head(tail(assign_instruction));
-}
-
-function assign_value_exp(assign_instruction) { 
-    return head(tail(tail(assign_instruction)));
-}
-
-function assign(reg_name, value_exp) {
-    return list('assign', reg_name, value_exp);
-}
-
-function dump_memory() {
-    return list('dump_memory', 'the_heads', 'the_tails');
-}
-
-function advance_pc(pc) {
-    set_contents(pc, tail(get_contents(pc))); 
-    
-}
-
-function make_test_ef(inst, machine, labels, operations, flag, pc) {
-    const condition = test_condition(inst);
-
-    if (is_operation_exp(condition)) {
-    const condition_fun = make_operation_exp_ef(condition, machine,
-                                             labels, operations);
-
-        function perform_test() {
-            set_contents(flag, unwrap_ptr(condition_fun()));
-            advance_pc(pc); 
-        }
-
-        return perform_test; 
-    } else {
-        error('bad test instruction -- assemble', inst);
-    }
-}
-
-function test_condition(test_instruction) {
-    return head(tail(test_instruction));
-}
-
-function test(condition) {
-    return list('test', condition);
-}
-
-function make_branch_ef(inst, machine, labels, flag, pc) {
-    const dest = branch_dest(inst);
-    
-    if (is_label_exp(dest)) {
-        const insts = lookup_label(labels, label_exp_label(dest));
-
-        function perform_branch() {
-            if (get_contents(flag)) {
-                set_contents(pc, insts);
-
-            } else {
-                advance_pc(pc);
-            }
-        }
-
-        return perform_branch;
-
-    } else {
-        error('bad branch instruction -- assemble', inst);
-    }
-}
-
-function branch_dest(branch_instruction) {
-    return head(tail(branch_instruction));
-}
-
-function branch(dest) {
-    return list('branch', dest);
-}
-
-function make_goto(inst, machine, labels, pc) {
-    const dest = goto_dest(inst);
-
-    if (is_label_exp(dest)) {
-        const insts = lookup_label(labels, label_exp_label(dest));
-        return () => set_contents(pc, insts);
-
-    } else if (is_register_exp(dest)) {
-        const reg = get_register(machine, register_exp_reg(dest));
-        return () => set_contents(pc, get_contents(reg));
-
-    } else {
-        error('bad go_to instruction -- assemble', inst);
-    }
-}
-
-function goto_dest(goto_instruction) {
-    return head(tail(goto_instruction));
-}
-/*
-function go_to(dest) {
-    return list('go_to', dest);
-}
-*/
-function make_save_ef(inst, machine, stack, pc) {
-    const reg = get_register(machine, stack_inst_reg_name(inst));
-
-    function perform_save() {
-        push(stack, get_contents(reg));
-        advance_pc(pc);
-    }
-
-    return perform_save;
-}
-
-function make_restore_ef(inst, machine, stack, pc) {
-    const reg = get_register(machine, stack_inst_reg_name(inst));
-
-    function perform_restore() {
-        set_contents(reg, pop(stack));
-        advance_pc(pc); 
-    }
-
-    return perform_restore;
-}
-
-function stack_inst_reg_name(stack_instruction) {
-    return head(tail(stack_instruction));
-}
-
-function save(register_name) {
-    return list('save', register_name);
-}
-
-function restore(register_name) {
-    return list('restore', register_name);
-}
-
-function make_perform_ef(inst, machine, labels, operations, pc) {
-    const action = perform_action(inst);
-
-    if (is_operation_exp(action)) {
-        const action_fun = make_operation_exp_ef(action, machine, 
-                                              labels, operations);
-        return () => { action_fun(); advance_pc(pc); };
-
-    } else {
-        error('bad perform instruction -- assemble', inst);
-    }
-}
-
-function perform_action(inst) {
-    return head(tail(inst)); 
-}
-
-function perform(op) {
-    return list('perform', op);
-}
-
-
-function make_primitive_exp_ef(exp, machine, labels) {
-    if (is_constant_exp(exp)) {
-        const c = constant_exp_value(exp);
-        return () => c;
-        
-    } else if (is_label_exp(exp)) {
-        const insts = lookup_label(labels, label_exp_label(exp));
-        return () => insts;
-
-    } else if (is_register_exp(exp)) {
-        const r = get_register(machine, register_exp_reg(exp));
-        return () => get_contents(r); 
-
-    } else {
-        error('unknown expression type -- assemble', exp);
-    }
-}
-
-/* TODO: probably remove these -- suddenly available through new import chains
-function is_register_exp(exp) {
-    return is_tagged_list(exp, 'reg');
-}
-
-function register_exp_reg(exp) {
-    return head(tail(exp));
-}
-
-function reg(name) {
-    return list('reg', name);
-}
-
-function is_constant_exp(exp) {
-    return is_tagged_list(exp, 'constant');
-}
-
-function constant_exp_value(exp) {
-    return head(tail(exp));
-}
-
-function constant(value) {
-    return list('constant', wrap_ptr(value));
-}
-
-function is_label_exp(exp) {
-    return is_tagged_list(exp, 'label');
-}
-
-function label_exp_label(exp) {
-    return head(tail(exp));
-}
-
-function label(string) {
-    return list('label', string);
-}
-*/
-
-function make_operation_exp_ef(exp, machine, labels, operations) {
-    const op = lookup_prim(op_exp_op(exp), operations);
-    const aprocs = map(e => make_primitive_exp_ef(e, machine, labels),
-                       operation_exp_operands(exp));
-
-    function perform_operation_exp() {
-        return op(map(p => p(), aprocs));
-    }
-    
-    return perform_operation_exp;
-}
-
-/* TODO: probably remove these -- suddenly available through new import chains
-function is_operation_exp(exp) {
-    return is_tagged_list(head(exp), 'op');
-}
-
-function operation_exp_operands(operation_exp) {
-    return tail(operation_exp);
-}
-
-function op(name) {
-    return list('op', name);
-}
-*/
-
-function op_exp_op(operation_exp) {
-    return head(tail(head(operation_exp)));
-}
-
-function lookup_prim(symbol, operations) {
-    const val = assoc(symbol, operations);
-
-    return is_undefined(val)
-           ? error('unknown operation -- assemble', symbol)
-           : head(tail(val));
-}
-
-// PAIR OPERATIONS
-
-// head in 'a', tail in 'b'
-const pair_controller = list(
+                     make_ptr_ptr(flatten_llist_to_vectors(
+                                      the_heads('get'),
+                                      the_tails('get'),
+                                      setup_environment(),
+                                      make_ptr_ptr,
+                                      length(root_registers))))
+        set_contents(env, make_ptr_ptr(length(root_registers)))
+        def root_populate_proc_fn():
+            root_ptr = free('get')
+            root('set')(root_ptr)
+            register_llist = root_registers
+            while not is_none(register_llist):
+                content = head(tail(head(register_llist)))('get')
+                index = unwrap_ptr(free('get'))
+                if content == '*unassigned*':
+                    the_heads('get')[index] = make_null_ptr()
+                else:
+                    the_heads('get')[index] = content
+                free('set')(make_ptr_ptr(index + 1))
+                the_tails('get')[index] = free('get')
+                register_llist = tail(register_llist)
+            the_tails('get')[unwrap_ptr(free('get')) - 1] = make_null_ptr()
+        def root_restore_proc_fn():
+            root_ptr = root('get')
+            register_llist = root_registers
+            while not is_none(register_llist):
+                index = unwrap_ptr(root_ptr)
+                value = the_heads('get')[index]
+                head(tail(head(register_llist)))('set')(value)
+                root_ptr = the_tails('get')[index]
+                register_llist = tail(register_llist)
+        def stack_reassign_proc_fn():
+            local_stack = stack('stack')
+            while not is_none(local_stack):
+                value = head(local_stack)
+                if is_ptr_ptr(value):
+                    index = unwrap_ptr(value)
+                    new_ptr = the_tails('get')[index]
+                    set_head(local_stack, new_ptr)
+                local_stack = tail(local_stack)
+        set_contents(root_populate_proc, root_populate_proc_fn)
+        set_contents(root_restore_proc, root_restore_proc_fn)
+        set_contents(stack_reassign_proc, stack_reassign_proc_fn)
+        return execute()
+    def allocate_register(name):
+        nonlocal register_table
+        if is_none(assoc(name, register_table)):
+            register_table = pair(llist(name, make_register(name)),
+                                  register_table)
+        else:
+            error('multiply defined register', name)
+        return 'register allocated'
+    def lookup_register(name):
+        val = assoc(name, register_table)
+        if is_none(val):
+            return error('unknown register', name)
+        else:
+            return head(tail(val))
+    def execute():
+        insts = get_contents(pc)
+        if is_none(insts):
+            return 'done'
+        else:
+            proc = inst_execution_fun(head(insts))
+            proc()
+            return execute()
+    def install_instruction_sequence(seq):
+        nonlocal the_instruction_sequence
+        the_instruction_sequence = seq
+    def install_operations(ops):
+        nonlocal the_ops
+        the_ops = append(the_ops, ops)
+    def dispatch(message):
+        if message == 'start':
+            return start
+        elif message == 'install_instruction_sequence':
+            return install_instruction_sequence
+        elif message == 'allocate_register':
+            return allocate_register
+        elif message == 'get_register':
+            return lookup_register
+        elif message == 'install_operations':
+            return install_operations
+        elif message == 'stack':
+            return stack
+        elif message == 'operations':
+            return the_ops
+        else:
+            return error('unknown request -- machine', message)
+    return dispatch
+
+def make_machine(register_names, ops, controller):
+    machine = make_new_machine()
+    map(lambda reg_name: machine('allocate_register')(reg_name),
+        register_names)
+    machine('install_operations')(ops)
+    machine('install_instruction_sequence')(assemble(controller, machine))
+    return machine
+
+def start(machine):
+    return machine('start')()
+
+def get_register_contents(machine, register_name):
+    return get_contents(get_register(machine, register_name))
+
+def set_register_contents(machine, register_name, value):
+    set_contents(get_register(machine, register_name), value)
+    return 'done'
+
+def get_register(machine, reg_name):
+    return machine('get_register')(reg_name)
+
+# ASSEMBLER
+
+def assemble(controller, machine):
+    def receive(insts, labels):
+        update_insts(insts, labels, machine)
+        return insts
+    return extract_labels(controller, receive)
+
+def extract_labels(text, receive):
+    def helper(insts, labels):
+        next_inst = head(text)
+        if is_string(next_inst):
+            return receive(insts,
+                           pair(make_label_entry(next_inst, insts), labels))
+        else:
+            return receive(pair(make_inst(next_inst), insts), labels)
+    if is_none(text):
+        return receive(None, None)
+    else:
+        return extract_labels(tail(text), helper)
+
+def update_insts(insts, labels, machine):
+    pc = get_register(machine, 'pc')
+    flag = get_register(machine, 'flag')
+    stack = machine('stack')
+    ops = machine('operations')
+    return map(lambda i: set_inst_execution_fun(
+                   i,
+                   make_execution_function(inst_controller_instruction(i),
+                                           labels, machine, pc, flag,
+                                           stack, ops)),
+               insts)
+
+def make_inst(inst_controller_instruction):
+    return pair(inst_controller_instruction, None)
+
+def inst_controller_instruction(inst):
+    return head(inst)
+
+def inst_execution_fun(inst):
+    return tail(inst)
+
+def set_inst_execution_fun(inst, fun):
+    set_tail(inst, fun)
+
+def make_label_entry(label_name, insts):
+    return pair(label_name, insts)
+
+def lookup_label(labels, label_name):
+    val = assoc(label_name, labels)
+    if is_none(val):
+        return error('undefined label -- assemble', label_name)
+    else:
+        return tail(val)
+
+def make_execution_function(inst, labels, machine, pc, flag, stack, ops):
+    x = head(inst)
+    def dump_memory_fun():
+        print(get_register_contents(machine, 'the_heads'))
+        print(get_register_contents(machine, 'the_tails'))
+        advance_pc(pc)
+    if x == 'assign':
+        return make_assign_ef(inst, machine, labels, ops, pc)
+    elif x == 'test':
+        return make_test_ef(inst, machine, labels, ops, flag, pc)
+    elif x == 'branch':
+        return make_branch_ef(inst, machine, labels, flag, pc)
+    elif x == 'go_to':
+        return make_go_to_ef(inst, machine, labels, pc)
+    elif x == 'save':
+        return make_save_ef(inst, machine, stack, pc)
+    elif x == 'restore':
+        return make_restore_ef(inst, machine, stack, pc)
+    elif x == 'perform':
+        return make_perform_ef(inst, machine, labels, ops, pc)
+    # to allow printing the memory vectors
+    elif x == 'dump_memory':
+        return dump_memory_fun
+    else:
+        return error('unknown instruction type -- assemble', inst)
+
+def make_assign_ef(inst, machine, labels, operations, pc):
+    target = get_register(machine, assign_reg_name(inst))
+    value_exp = assign_value_exp(inst)
+    if is_operation_exp(value_exp):
+        value_fun = make_operation_exp_ef(value_exp, machine, labels, operations)
+    else:
+        value_fun = make_primitive_exp_ef(value_exp, machine, labels)
+    def perform_assign():
+        set_contents(target, value_fun())
+        advance_pc(pc)
+    return perform_assign
+
+def assign_reg_name(assign_instruction):
+    return head(tail(assign_instruction))
+
+def assign_value_exp(assign_instruction):
+    return head(tail(tail(assign_instruction)))
+
+def assign(reg_name, value_exp):
+    return llist('assign', reg_name, value_exp)
+
+def dump_memory():
+    return llist('dump_memory', 'the_heads', 'the_tails')
+
+def advance_pc(pc):
+    set_contents(pc, tail(get_contents(pc)))
+
+def make_test_ef(inst, machine, labels, operations, flag, pc):
+    condition = test_condition(inst)
+    if is_operation_exp(condition):
+        condition_fun = make_operation_exp_ef(condition, machine,
+                                              labels, operations)
+        def perform_test():
+            set_contents(flag, unwrap_ptr(condition_fun()))
+            advance_pc(pc)
+        return perform_test
+    else:
+        error('bad test instruction -- assemble', inst)
+
+def test_condition(test_instruction):
+    return head(tail(test_instruction))
+
+def test(condition):
+    return llist('test', condition)
+
+def make_branch_ef(inst, machine, labels, flag, pc):
+    dest = branch_dest(inst)
+    if is_label_exp(dest):
+        insts = lookup_label(labels, label_exp_label(dest))
+        def perform_branch():
+            if get_contents(flag):
+                set_contents(pc, insts)
+            else:
+                advance_pc(pc)
+        return perform_branch
+    else:
+        error('bad branch instruction -- assemble', inst)
+
+def branch_dest(branch_instruction):
+    return head(tail(branch_instruction))
+
+def branch(dest):
+    return llist('branch', dest)
+
+def make_save_ef(inst, machine, stack, pc):
+    reg = get_register(machine, stack_inst_reg_name(inst))
+    def perform_save():
+        push(stack, get_contents(reg))
+        advance_pc(pc)
+    return perform_save
+
+def make_restore_ef(inst, machine, stack, pc):
+    reg = get_register(machine, stack_inst_reg_name(inst))
+    def perform_restore():
+        set_contents(reg, pop(stack))
+        advance_pc(pc)
+    return perform_restore
+
+def stack_inst_reg_name(stack_instruction):
+    return head(tail(stack_instruction))
+
+def save(register_name):
+    return llist('save', register_name)
+
+def restore(register_name):
+    return llist('restore', register_name)
+
+def make_perform_ef(inst, machine, labels, operations, pc):
+    action = perform_action(inst)
+    if is_operation_exp(action):
+        action_fun = make_operation_exp_ef(action, machine,
+                                           labels, operations)
+        def perform_action_fun():
+            action_fun()
+            advance_pc(pc)
+        return perform_action_fun
+    else:
+        error('bad perform instruction -- assemble', inst)
+
+def perform_action(inst):
+    return head(tail(inst))
+
+def perform(op):
+    return llist('perform', op)
+
+def make_primitive_exp_ef(exp, machine, labels):
+    if is_constant_exp(exp):
+        c = constant_exp_value(exp)
+        return lambda: c
+    elif is_label_exp(exp):
+        insts = lookup_label(labels, label_exp_label(exp))
+        return lambda: insts
+    elif is_register_exp(exp):
+        r = get_register(machine, register_exp_reg(exp))
+        return lambda: get_contents(r)
+    else:
+        error('unknown expression type -- assemble', exp)
+
+def make_operation_exp_ef(exp, machine, labels, operations):
+    op = lookup_prim(op_exp_op(exp), operations)
+    aprocs = map(lambda e: make_primitive_exp_ef(e, machine, labels),
+                 operation_exp_operands(exp))
+    def perform_operation_exp():
+        return op(map(lambda p: p(), aprocs))
+    return perform_operation_exp
+
+def op_exp_op(operation_exp):
+    return head(tail(head(operation_exp)))
+
+def lookup_prim(symbol, operations):
+    val = assoc(symbol, operations)
+    if is_none(val):
+        return error('unknown operation -- assemble', symbol)
+    else:
+        return head(tail(val))
+
+# PAIR OPERATIONS
+
+# head in 'a', tail in 'b'
+pair_controller = llist(
   'pair',
     save('continue'),
     assign('continue', label('pair_after_gc')),
-    test(list(op('==='), reg('free'), reg('SIZE'))),
+    test(llist(op('=='), reg('free'), reg('SIZE'))),
     branch(label('begin_garbage_collection')),
   'pair_after_gc',
     restore('continue'),
-    perform(list(op('vector_set'), reg('the_heads'), reg('free'), reg('a'))),
-    perform(list(op('vector_set'), reg('the_tails'), reg('free'), reg('b'))),
+    perform(llist(op('vector_set'), reg('the_heads'), reg('free'), reg('a'))),
+    perform(llist(op('vector_set'), reg('the_tails'), reg('free'), reg('b'))),
     assign('res', reg('free')),
-    assign('free', list(op('inc_ptr'), reg('free'))),
-    go_to(reg('continue'))
-);
+    assign('free', llist(op('inc_ptr'), reg('free'))),
+    go_to(reg('continue')))
 
+def underlying_python_closure(fn):
+    return lambda args: apply_in_underlying_python(fn, args)
 
-function underlying_javascript_closure(fn) {
-    return args => apply_in_underlying_python(fn, args);
-}
+def unwrap_args(fn):
+    return lambda args: fn(map(unwrap_ptr, args))
 
-function unwrap_args(fn) {
-    return args => fn(map(unwrap_ptr, args));
-}
+def wrap_return_value(fn):
+    return lambda args: wrap_ptr(fn(args))
 
-function wrap_return_value(fn) {
-    return args => wrap_ptr(fn(args));
-}
+def primitive_function(fn):
+    return wrap_return_value(unwrap_args(underlying_python_closure(fn)))
 
-function primitive_function(fn) {
-    return wrap_return_value(unwrap_args(underlying_javascript_closure(fn)));
-}
+# 5.3 MEMORY MANAGEMENT
 
-// 5.3 MEMORY MANAGEMENT
+def vector_ref(vector, idx):
+    return vector[unwrap_ptr(idx)]
 
-function vector_ref(vector, idx) {
-    return vector[unwrap_ptr(idx)];
-}
+def vector_set(vector, idx, val):
+    vector[unwrap_ptr(idx)] = val
 
-function vector_set(vector, idx, val) {
-    vector[unwrap_ptr(idx)] = val;
-}
+def make_vector():
+    return [None] * 10000
 
-function make_vector() {
-    return [];
-}
+def inc_ptr(ptr):
+    return make_ptr_ptr(unwrap_ptr(ptr) + 1)
 
-function inc_ptr(ptr) {
-    return make_ptr_ptr(unwrap_ptr(ptr) + 1);
-}
+vector_ops = llist(
+    llist('vector_ref', underlying_python_closure(vector_ref)),
+    llist('vector_set', underlying_python_closure(vector_set)),
+    llist('inc_ptr', underlying_python_closure(inc_ptr)))
 
-const vector_ops = list(
-    list('vector_ref', underlying_javascript_closure(vector_ref)),
-    list('vector_set', underlying_javascript_closure(vector_set)),
-    list('inc_ptr', underlying_javascript_closure(inc_ptr))
-);
+# MACHINE SETUP
 
-// MACHINE SETUP
-const ptr_ops =
-  list(
-    list('make_ptr_ptr',
-         underlying_javascript_closure(make_ptr_ptr)),
-    list('make_null_ptr',
-         underlying_javascript_closure(make_null_ptr)),
-    list('make_no_value_yet_ptr',
-         underlying_javascript_closure(make_no_value_yet_ptr)),
-    list('make_prog_ptr', underlying_javascript_closure(make_prog_ptr)),
-    list('make_broken_heart_ptr',
-         underlying_javascript_closure(make_broken_heart_ptr)),
-    list('is_number_ptr',
-         wrap_return_value(underlying_javascript_closure(is_number_ptr))),
-    list('is_bool_ptr',
-         wrap_return_value(underlying_javascript_closure(is_bool_ptr))),
-    list('is_string_ptr',
-         wrap_return_value(underlying_javascript_closure(is_string_ptr))),
-    list('is_ptr_ptr',
-         wrap_return_value(underlying_javascript_closure(is_ptr_ptr))),
-    list('is_null_ptr',
-         wrap_return_value(underlying_javascript_closure(is_null_ptr))),
-    list('is_undefined_ptr',
-         wrap_return_value(underlying_javascript_closure(is_undefined_ptr))),
-    list('is_prog_ptr',
-         wrap_return_value(underlying_javascript_closure(is_prog_ptr))),
-    list('is_no_value_yet_ptr',
-         wrap_return_value(underlying_javascript_closure(is_no_value_yet_ptr))),
-    list('is_broken_heart_ptr',
-         wrap_return_value(underlying_javascript_closure(is_broken_heart_ptr)))
-);
+ptr_ops = llist(
+    llist('make_ptr_ptr', underlying_python_closure(make_ptr_ptr)),
+    llist('make_null_ptr', underlying_python_closure(make_null_ptr)),
+    llist('make_no_value_yet_ptr',
+          underlying_python_closure(make_no_value_yet_ptr)),
+    llist('make_prog_ptr', underlying_python_closure(make_prog_ptr)),
+    llist('make_broken_heart_ptr',
+          underlying_python_closure(make_broken_heart_ptr)),
+    llist('is_number_ptr',
+          wrap_return_value(underlying_python_closure(is_number_ptr))),
+    llist('is_bool_ptr',
+          wrap_return_value(underlying_python_closure(is_bool_ptr))),
+    llist('is_string_ptr',
+          wrap_return_value(underlying_python_closure(is_string_ptr))),
+    llist('is_ptr_ptr',
+          wrap_return_value(underlying_python_closure(is_ptr_ptr))),
+    llist('is_null_ptr',
+          wrap_return_value(underlying_python_closure(is_null_ptr))),
+    llist('is_prog_ptr',
+          wrap_return_value(underlying_python_closure(is_prog_ptr))),
+    llist('is_no_value_yet_ptr',
+          wrap_return_value(underlying_python_closure(is_no_value_yet_ptr))),
+    llist('is_broken_heart_ptr',
+          wrap_return_value(underlying_python_closure(is_broken_heart_ptr))))
 
-const primitive_ops = list(
-    list('display', primitive_function(display)),
-    list('error', primitive_function(error)),
-    list('+', primitive_function((x, y) => x + y)),
-    list('-', primitive_function((x, y) => x - y)),
-    list('*', primitive_function((x, y) => x * y)),
-    list('/', primitive_function((x, y) => x / y)),
-    list('%', primitive_function((x, y) => x % y)),
-    list('===', primitive_function((x, y) => x === y)),
-    list('!==', primitive_function((x, y) => x !== y)),
-    list('&lt;', primitive_function((x, y) => x &lt; y)),
-    list('&lt;=', primitive_function((x, y) => x &lt;= y)),
-    list('&gt;', primitive_function((x, y) => x &gt; y)),
-    list('&gt;=', primitive_function((x, y) => x &gt;= y)),
-    list('!', primitive_function(x => !x)),
-    list('||', primitive_function((x, y) => x || y)),
-    list('&amp;&amp;', primitive_function((x, y) => x &amp;&amp; y))
-);
+primitive_ops = llist(
+    llist('print', primitive_function(print)),
+    llist('error', primitive_function(error)),
+    llist('+', primitive_function(lambda x, y: x + y)),
+    llist('-', primitive_function(lambda x, y: x - y)),
+    llist('*', primitive_function(lambda x, y: x * y)),
+    llist('/', primitive_function(lambda x, y: x / y)),
+    llist('%', primitive_function(lambda x, y: x % y)),
+    llist('==', primitive_function(lambda x, y: x == y)),
+    llist('!=', primitive_function(lambda x, y: x != y)),
+    llist('&lt;', primitive_function(lambda x, y: x &lt; y)),
+    llist('&lt;=', primitive_function(lambda x, y: x &lt;= y)),
+    llist('&gt;', primitive_function(lambda x, y: x &gt; y)),
+    llist('&gt;=', primitive_function(lambda x, y: x &gt;= y)),
+    llist('not', primitive_function(lambda x: not x)),
+    llist('or', primitive_function(lambda x, y: x or y)),
+    llist('and', primitive_function(lambda x, y: x and y)))
 
-const gc_ops = list(
-    list('call_proc', underlying_javascript_closure(proc => proc()))
-);
+gc_ops = llist(
+    llist('call_proc', underlying_python_closure(lambda proc: proc())))
 
-const gc_controller = list(
+gc_controller = llist(
   'begin_garbage_collection',
-    perform(list(op('call_proc'), reg('root_populate_proc'))),
-    assign('free', list(op('make_ptr_ptr'), constant(0))),
-    assign('scan', list(op('make_ptr_ptr'), constant(0))),
+    perform(llist(op('call_proc'), reg('root_populate_proc'))),
+    assign('free', llist(op('make_ptr_ptr'), constant(0))),
+    assign('scan', llist(op('make_ptr_ptr'), constant(0))),
     assign('old', reg('root')),
     assign('relocate_continue', label('reassign_root')),
     go_to(label('relocate_old_result_in_new')),
@@ -1724,83 +1506,76 @@ const gc_controller = list(
     assign('root', reg('new')),
     go_to(label('gc_loop')),
   'gc_loop',
-    test(list(op('==='), reg('scan'), reg('free'))),
+    test(llist(op('=='), reg('scan'), reg('free'))),
     branch(label('gc_flip')),
-    assign('old', list(op('vector_ref'), reg('new_heads'), reg('scan'))),
+    assign('old', llist(op('vector_ref'), reg('new_heads'), reg('scan'))),
     assign('relocate_continue', label('update_head')),
     go_to(label('relocate_old_result_in_new')),
   'update_head',
-    perform(list(op('vector_set'), reg('new_heads'), reg('scan'), reg('new'))),
-    assign('old', list(op('vector_ref'), reg('new_tails'), reg('scan'))),
+    perform(llist(op('vector_set'), reg('new_heads'), reg('scan'), reg('new'))),
+    assign('old', llist(op('vector_ref'), reg('new_tails'), reg('scan'))),
     assign('relocate_continue', label('update_tail')),
     go_to(label('relocate_old_result_in_new')),
   'update_tail',
-    perform(list(op('vector_set'), reg('new_tails'), reg('scan'), reg('new'))),
-    assign('scan', list(op('inc_ptr'), reg('scan'))),
+    perform(llist(op('vector_set'), reg('new_tails'), reg('scan'), reg('new'))),
+    assign('scan', llist(op('inc_ptr'), reg('scan'))),
     go_to(label('gc_loop')),
   'relocate_old_result_in_new',
-    test(list(op('is_ptr_ptr'), reg('old'))),
+    test(llist(op('is_ptr_ptr'), reg('old'))),
     branch(label('gc_pair')),
     assign('new', reg('old')),
     go_to(reg('relocate_continue')),
   'gc_pair',
-    assign('oldht', list(op('vector_ref'), reg('the_heads'), reg('old'))),
-    test(list(op('is_broken_heart_ptr'), reg('oldht'))),
+    assign('oldht', llist(op('vector_ref'), reg('the_heads'), reg('old'))),
+    test(llist(op('is_broken_heart_ptr'), reg('oldht'))),
     branch(label('already_moved')),
     assign('new', reg('free')),
-    // new location for pair
-    // Update free pointer
-    assign('free', list(op('inc_ptr'), reg('free'))),
-    // Copy the head and tail to new memory
-    perform(list(op('vector_set'),
-                 reg('new_heads'), reg('new'), reg('oldht'))),
-    assign('oldht', list(op('vector_ref'), reg('the_tails'), reg('old'))),
-    perform(list(op('vector_set'),
-                 reg('new_tails'), reg('new'), reg('oldht'))),
-    // Construct the broken heart
-    assign('oldht', list(op('make_broken_heart_ptr'))),
-    perform(list(op('vector_set'),
-                 reg('the_heads'), reg('old'), reg('oldht'))),
-    perform(list(op('vector_set'),
-                 reg('the_tails'), reg('old'), reg('new'))),
+    # new location for pair
+    # Update free pointer
+    assign('free', llist(op('inc_ptr'), reg('free'))),
+    # Copy the head and tail to new memory
+    perform(llist(op('vector_set'),
+                  reg('new_heads'), reg('new'), reg('oldht'))),
+    assign('oldht', llist(op('vector_ref'), reg('the_tails'), reg('old'))),
+    perform(llist(op('vector_set'),
+                  reg('new_tails'), reg('new'), reg('oldht'))),
+    # Construct the broken heart
+    assign('oldht', llist(op('make_broken_heart_ptr'))),
+    perform(llist(op('vector_set'),
+                  reg('the_heads'), reg('old'), reg('oldht'))),
+    perform(llist(op('vector_set'),
+                  reg('the_tails'), reg('old'), reg('new'))),
     go_to(reg('relocate_continue')),
   'already_moved',
-    assign('new', list(op('vector_ref'), reg('the_tails'), reg('old'))),
+    assign('new', llist(op('vector_ref'), reg('the_tails'), reg('old'))),
     go_to(reg('relocate_continue')),
   'gc_flip',
-    perform(list(op('call_proc'), reg('stack_reassign_proc'))),
+    perform(llist(op('call_proc'), reg('stack_reassign_proc'))),
     assign('temp', reg('the_tails')),
     assign('the_tails', reg('new_tails')),
     assign('new_tails', reg('temp')),
     assign('temp', reg('the_heads')),
     assign('the_heads', reg('new_heads')),
     assign('new_heads', reg('temp')),
-    perform(list(op('call_proc'), reg('root_restore_proc'))),
-    go_to(reg('continue'))
-);
+    perform(llist(op('call_proc'), reg('root_restore_proc'))),
+    go_to(reg('continue')))
 
-const error_controller = list(
-    'error',
-    perform(list(op('error'), reg('res'), reg('err'))),
-    go_to(label('end_evaluation'))
-);
+error_controller = llist(
+  'error',
+    perform(llist(op('error'), reg('res'), reg('err'))),
+    go_to(label('end_evaluation')))
 
-const begin_controller =  list(
+begin_controller = llist(
   'fig_5_14',
   'pair4',
     assign('a', constant(4)),
-    assign('b', list(op('make_null_ptr'))),
+    assign('b', llist(op('make_null_ptr'))),
     assign('continue', label('garbage1')),
     go_to(label('pair')),
-    /// The following creates a garbage
-    /// pair (9999, 9999) which will
-    /// not affect live object count at
-    /// the end of the program. You can
-    /// verify by adding more garbage
-    /// or remove this line. Or
-    /// uncomment the use of
-    /// dump_memory() below, before and
-    /// after GC.
+    # The following creates a garbage pair (9999, 9999), which does not
+    # affect the number of live objects at the end of the program. Add or
+    # remove garbage to verify this, or uncomment dump_memory() below,
+    # before and after garbage collection.
   'garbage1',
     assign('a', constant(9999)),
     assign('b', constant(9999)),
@@ -1810,16 +1585,8 @@ const begin_controller =  list(
     assign('a', constant(3)),
     assign('b', reg('res')),
     assign('continue', label('garbage2')),
-    go_to(label('pair')), 
-    /// The following creates a garbage
-    /// pair (9999, 9999) which will
-    /// not affect live object count at
-    /// the end of the program. You can
-    /// verify by adding more garbage
-    /// or remove this line. Or
-    /// uncomment the use of
-    /// dump_memory() below, before and
-    /// after GC.
+    go_to(label('pair')),
+    # another garbage pair
   'garbage2',
     assign('a', constant(9999)),
     assign('b', constant(9999)),
@@ -1828,7 +1595,7 @@ const begin_controller =  list(
   'pair7',
     assign('temp', reg('res')),
     assign('a', constant(2)),
-    assign('b', list(op('make_null_ptr'))),
+    assign('b', llist(op('make_null_ptr'))),
     assign('continue', label('pair5')),
     go_to(label('pair')),
   'pair5',
@@ -1842,46 +1609,39 @@ const begin_controller =  list(
     assign('continue', label('done')),
     go_to(label('pair')),
   'done',
-    // dump_memory(), // uncomment to get a dump of heads and tails vectors
+    # dump_memory(), # uncomment to get a dump of heads and tails vectors
     assign('continue', label('after_gc')),
     go_to(label('begin_garbage_collection')),
   'after_gc',
-    // dump_memory(), // uncomment to get a dump of heads and tails vectors
-    go_to(label('end_evaluation')));
+    # dump_memory(), # uncomment to get a dump of heads and tails vectors
+    go_to(label('end_evaluation')))
 
-const end_controller = list(
-    'end_evaluation'
-);
+end_controller = llist('end_evaluation')
 
-const ops = reduce(append, null, list(
-    vector_ops,
-    ptr_ops,
-    gc_ops,
-    primitive_ops
-));
+ops = reduce(append, None, llist(vector_ops,
+                                 ptr_ops,
+                                 gc_ops,
+                                 primitive_ops))
 
-const controller = reduce(append, null, list(
-    begin_controller,
-    pair_controller,
-    gc_controller,
-    error_controller,
-    end_controller
-));
+controller = reduce(append, None, llist(begin_controller,
+                                        pair_controller,
+                                        gc_controller,
+                                        error_controller,
+                                        end_controller))
 
-function make_evaluator_machine(size) {
-    const evaluator_machine = make_machine(null, ops, controller);
-    set_register_contents(evaluator_machine, 'SIZE', wrap_ptr(size));
-    return evaluator_machine;
-}
+def make_evaluator_machine(size):
+    evaluator_machine = make_machine(None, ops, controller)
+    set_register_contents(evaluator_machine, 'SIZE', wrap_ptr(size))
+    return evaluator_machine
 
-const evaluator_machine = make_evaluator_machine(10000);
+evaluator_machine = make_evaluator_machine(10000)
 
-set_register_contents(evaluator_machine, 'a', wrap_ptr(206));
-set_register_contents(evaluator_machine, 'b', wrap_ptr(40));
+set_register_contents(evaluator_machine, 'a', wrap_ptr(206))
+set_register_contents(evaluator_machine, 'b', wrap_ptr(40))
 
-start(evaluator_machine);
-get_register_contents(evaluator_machine, 'free');
-// [ 'ptr', 108 ] The number of live objects in the program at termination
+start(evaluator_machine)
+# the number of live objects in the program at termination
+print(get_register_contents(evaluator_machine, 'free'))
       </PYTHON_RUN>      
       <EXPECTED>[ 'ptr', 108 ]</EXPECTED>
       <PYTHON>

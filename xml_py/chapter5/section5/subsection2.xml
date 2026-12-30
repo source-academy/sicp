@@ -110,16 +110,16 @@
           `((goto (label ,linkage)))))))
       </SCHEME>
       <PYTHON>
-function compile_linkage(linkage) {
-    return linkage === 'return'
-           ? make_instruction_sequence(list('continue'), null,
-                                       list(go_to(reg('continue'))))
-           : linkage === 'next'
-           ? make_instruction_sequence(null, null, null)
-           : make_instruction_sequence(null, null, 
-                                       list(go_to(label(linkage))));
-}
-      </PYTHON>
+def compile_linkage(linkage):
+    if linkage == 'return':
+        return make_instruction_sequence(llist('continue'), None,
+                                      llist(go_to(reg('continue'))))
+    elif linkage == 'next':
+        return make_instruction_sequence(None, None, None)
+    else:
+        return make_instruction_sequence(None, None,
+                                         llist(go_to(label(linkage))))
+</PYTHON>
     </SNIPPET>
     The linkage code is appended to an instruction sequence by
     <SCHEMEINLINE>preserving</SCHEMEINLINE> the
@@ -147,12 +147,11 @@ function compile_linkage(linkage) {
    (compile-linkage linkage)))
       </SCHEME>
       <PYTHON>
-function end_with_linkage(linkage, instruction_sequence) {
-    return preserving(list('continue'),
+def end_with_linkage(linkage, instruction_sequence):
+    return preserving(llist('continue'),
                       instruction_sequence,
-                      compile_linkage(linkage));
-}
-      </PYTHON>
+                      compile_linkage(linkage))
+</PYTHON>
     </SNIPPET>
   </TEXT>
 
@@ -224,22 +223,24 @@ function end_with_linkage(linkage, instruction_sequence) {
               (reg env))))))
       </SCHEME>
       <PYTHON>
-function compile_literal(component, target, linkage) {
-    const literal = literal_value(component);
+def compile_literal(component, target, linkage):
+    literal = literal_value(component)
     return end_with_linkage(linkage,
-               make_instruction_sequence(null, list(target),
-                   list(assign(target, constant(literal)))));
-}
-function compile_name(component, target, linkage) {
-    const symbol = symbol_of_name(component);
+               make_instruction_sequence(None, llist(target),
+                   llist(assign(target, constant(literal)))))
+<SHORT_SPACE/>
+def compile_no_effect(component, target, linkage):
+    return compile_literal(make_literal(None), target, linkage)
+<SHORT_SPACE/>
+def compile_name(component, target, linkage):
+    symbol = symbol_of_name(component)
     return end_with_linkage(linkage,
-               make_instruction_sequence(list('env'), list(target),
-                   list(assign(target,
-                               list(op('lookup_symbol_value'),
-                                    constant(symbol),
-                                    reg('env'))))));
-}
-      </PYTHON>
+               make_instruction_sequence(llist('env'), llist(target),
+                   llist(assign(target,
+                                llist(op('lookup_symbol_value'),
+                                      constant(symbol),
+                                      reg('env'))))))
+</PYTHON>
     </SNIPPET>
     <SPLITINLINE>
       <SCHEME>All these</SCHEME>
@@ -264,7 +265,7 @@ function compile_name(component, target, linkage) {
     <INDEX>compiler for Python<SUBINDEX>declarations</SUBINDEX></INDEX>
     <SPLITINLINE>
       <SCHEME>definitions</SCHEME>
-      <PYTHON>declarations</PYTHON>
+      <PYTHON>function definitions</PYTHON>
     </SPLITINLINE>
     are handled much as they are in the
     interpreter.
@@ -288,27 +289,24 @@ function compile_name(component, target, linkage) {
         arbitrary ways.
       </SCHEME>
       <PYTHON>
-        The function <PYTHONINLINE>compile_assignment_declaration</PYTHONINLINE>
-        recursively generates code that computes the value to be
-        associated with the symbol and appends to it a two-instruction
-        sequence that updates the value associated with the symbol
-        in the environment and assigns the value of the whole component
-        <!-- (the <PYTHONINLINE>final_value</PYTHONINLINE>) --> <!-- FIXME PAGINATION: can be restored if final_value is visible on this page -->
- (the assigned value for an assignment or <PYTHONINLINE>undefined</PYTHONINLINE> for a declaration) 
-        to the target register. 
-        <!-- For an assignment, the <PYTHONINLINE>final_value</PYTHONINLINE> is the -->
-        <!-- assigned value, and for a declaration it is <PYTHONINLINE>undefined</PYTHONINLINE>. -->
-        
-        The recursive compilation has target
+        The functions <PYTHONINLINE>compile_assignment</PYTHONINLINE> and
+        <PYTHONINLINE>compile_function_definition</PYTHONINLINE> first generate
+        code that computes the value to be associated with the symbol: the value
+        of the right-hand side of an assignment, or the function object of a
+        function definition. The function
+        <PYTHONINLINE>compile_symbol_assignment</PYTHONINLINE> appends to this
+        code a two-instruction sequence that updates the value associated with
+        the symbol in the environment and assigns <PYTHONINLINE>None</PYTHONINLINE>,
+        the value of the whole component, to the target register.
+        The code that computes the value has target
         <PYTHONINLINE>val</PYTHONINLINE> and linkage
-        <PYTHONINLINE>'next'</PYTHONINLINE> so that the code
-        will put its result into <PYTHONINLINE>val</PYTHONINLINE>
-        and continue with the code that is appended after it. The
-        appending is done preserving <PYTHONINLINE>env</PYTHONINLINE>,
-        since the environment is needed for updating the symbol<ENDASH/>value
-        association and the code for computing the value could be the compilation
-        of a complex expression that might modify the registers in
-        arbitrary ways.
+        <PYTHONINLINE>'next'</PYTHONINLINE>, so that it puts its result into
+        <PYTHONINLINE>val</PYTHONINLINE> and continues with the code that is
+        appended after it. The appending is done preserving
+        <PYTHONINLINE>env</PYTHONINLINE>, since the environment is needed for
+        updating the symbol<ENDASH/>value association and the code for computing
+        the value could be the compilation of a complex expression that might
+        modify the registers in arbitrary ways.
       </PYTHON>
     </SPLITINLINE>
     <SNIPPET EVAL="no">
@@ -345,37 +343,35 @@ function compile_name(component, target, linkage) {
          (assign ,target (const ok))))))))
       </SCHEME>
       <PYTHON>
-function compile_assignment(component, target, linkage) {
-    return compile_assignment_declaration(
-               assignment_symbol(component),
-               assignment_value_expression(component),
-               reg('val'),
-               target, linkage);
-}
+def compile_assignment(component, target, linkage):
+    value_code = compile(assignment_value_expression(component),
+                         'val', 'next')
+    return compile_symbol_assignment(assignment_symbol(component),
+                                     value_code, target, linkage)
 <ALLOW_BREAK/>
-function compile_declaration(component, target, linkage) {
-    return compile_assignment_declaration(
-               declaration_symbol(component),
-               declaration_value_expression(component),
-               constant(undefined),
-               target, linkage);
-}
-function compile_assignment_declaration(
-             symbol, value_expression, final_value,
-             target, linkage) {
-    const get_value_code = compile(value_expression, 'val', 'next');
+def compile_function_definition(component, target, linkage):
+    parameters = function_definition_parameter_symbols(component)
+    body = function_definition_body(component)
+    value_code = compile_function(parameters,
+                                  local_variables(parameters, body),
+                                  global_variables(body),
+                                  body, 'val', 'next')
+    return compile_symbol_assignment(
+               function_definition_symbol(component),
+               value_code, target, linkage)
+<ALLOW_BREAK/>
+def compile_symbol_assignment(symbol, value_code, target, linkage):
     return end_with_linkage(linkage,
-               preserving(list('env'),
-                   get_value_code,
-                   make_instruction_sequence(list('env', 'val'),
-                                             list(target),
-                       list(perform(list(op('assign_symbol_value'),
-                                         constant(symbol),
-                                         reg('val'),
-                                         reg('env'))),
-                            assign(target, final_value)))));
-}
-      </PYTHON>
+               preserving(llist('env'),
+                   value_code,
+                   make_instruction_sequence(llist('env', 'val'),
+                                             llist(target),
+                       llist(perform(llist(op('assign_symbol_value'),
+                                           constant(symbol),
+                                           reg('val'),
+                                           reg('env'))),
+                             assign(target, constant(None))))))
+</PYTHON>
     </SNIPPET>
     The appended two-instruction sequence requires
     <SCHEMEINLINE>env</SCHEMEINLINE> and <SCHEMEINLINE>val</SCHEMEINLINE>
@@ -384,7 +380,7 @@ function compile_assignment_declaration(
     <SCHEMEINLINE>val</SCHEMEINLINE>, because the
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>get-value-code</SCHEMEINLINE></SCHEME>
-      <PYTHON><PYTHONINLINE>get_value_code</PYTHONINLINE> 
+      <PYTHON><PYTHONINLINE>value_code</PYTHONINLINE> 
       </PYTHON>
     </SPLITINLINE>
     is designed to explicitly place its result in
@@ -394,7 +390,7 @@ function compile_assignment_declaration(
     <SCHEMEINLINE>val</SCHEMEINLINE> to be restored right after the
     <SPLITINLINE>
       <SCHEME><SCHEMEINLINE>get-value-code</SCHEMEINLINE></SCHEME>
-      <PYTHON><PYTHONINLINE>get_value_code</PYTHONINLINE>
+      <PYTHON><PYTHONINLINE>value_code</PYTHONINLINE>
       </PYTHON>
     </SPLITINLINE>
     is run.)
@@ -438,13 +434,13 @@ after-if
       </SCHEME>
       <PYTHON LATEX="yes">
 <METAPHRASE>compilation of predicate, target <PYTHONINLINE>val</PYTHONINLINE>, linkage <PYTHONINLINE>'next'</PYTHONINLINE></METAPHRASE>
-  test(list(op("is_falsy"), reg("val"))),
-  branch(label("false_branch")),
-"true_branch",
+  test(llist(op('is_falsy'), reg('val'))),
+  branch(label('false_branch')),
+'true_branch',
   <METAPHRASE>compilation of consequent with given target and given linkage or <PYTHONINLINE>after_cond</PYTHONINLINE></METAPHRASE>
-"false_branch",
+'false_branch',
   <METAPHRASE>compilation of alternative with given target and linkage</METAPHRASE>
-"after_cond"
+'after_cond'
       </PYTHON>
     </SNIPPET>
   </TEXT>
@@ -531,16 +527,16 @@ after-if
                    (number-&gt;string (new-label-number)))))
       </SCHEME>
       <PYTHON>
-let label_counter = 0;
+label_counter = 0
 <SHORT_SPACE/>
-function new_label_number() {
-    label_counter = label_counter + 1;
-    return label_counter;
-}
-function make_label(string) {
-    return string + stringify(new_label_number());
-}
-      </PYTHON>
+def new_label_number():
+    global label_counter
+    label_counter = label_counter + 1
+    return label_counter
+<SHORT_SPACE/>
+def make_label(string):
+    return string + str(new_label_number())
+</PYTHON>
     </SNIPPET></FOOTNOTE>
     In this arrangement of code, we must branch around the true branch
     if the test is false.  The only slight complication is in how the
@@ -594,38 +590,34 @@ function make_label(string) {
           after-if))))))
       </SCHEME>
       <PYTHON>
-function compile_conditional(component, target, linkage) {
-    const t_branch = make_label('true_branch');
-    const f_branch = make_label('false_branch');
-    const after_cond = make_label('after_cond');
-    const consequent_linkage =
-            linkage === 'next' ? after_cond : linkage;
-    const p_code = compile(conditional_predicate(component),
-                           'val', 'next');
-    const c_code = compile(conditional_consequent(component),
-                           target, consequent_linkage);
-    const a_code = compile(conditional_alternative(component),
-                           target, linkage);
-    return preserving(list('env', 'continue'),
+def compile_conditional(component, target, linkage):
+    t_branch = make_label('true_branch')
+    f_branch = make_label('false_branch')
+    after_cond = make_label('after_cond')
+    consequent_linkage = after_cond if linkage == 'next' else linkage
+    p_code = compile(conditional_predicate(component), 'val', 'next')
+    c_code = compile(conditional_consequent(component),
+                     target, consequent_linkage)
+    a_code = compile(conditional_alternative(component),
+                     target, linkage)
+    return preserving(llist('env', 'continue'),
              p_code,
              append_instruction_sequences(
-               make_instruction_sequence(list('val'), null,
-                 list(test(list(op('is_falsy'), reg('val'))),
-                      branch(label(f_branch)))),
+               make_instruction_sequence(llist('val'), None,
+                 llist(test(llist(op('is_falsy'), reg('val'))),
+                       branch(label(f_branch)))),
                append_instruction_sequences(
                  parallel_instruction_sequences(
                    append_instruction_sequences(t_branch, c_code),
                    append_instruction_sequences(f_branch, a_code)),
-                 after_cond)));
-}
-      </PYTHON>
+                 after_cond)))
+</PYTHON>
     </SNIPPET>
     <SPLITINLINE>
       <SCHEME>
 	<SCHEMEINLINE>Env</SCHEMEINLINE>
       </SCHEME>
       <PYTHON>
-        <PDF_ONLY>\newpage\noindent </PDF_ONLY>
 	      The <SCHEMEINLINE>env</SCHEMEINLINE> register
       </PYTHON>
     </SPLITINLINE>
@@ -761,18 +753,18 @@ linkage, which can result from a compilation by
        (compile-sequence (rest-exps seq) target linkage))))
     </SCHEME>
     <PYTHON>
-function compile_sequence(seq, target, linkage) {
-    return is_empty_sequence(seq)
-           ? compile_literal(make_literal(undefined), target, linkage)
-           : is_last_statement(seq) ||
-                 is_return_statement(first_statement(seq))
-           ? compile(first_statement(seq), target, linkage)
-           : preserving(list('env', 'continue'),
-                 compile(first_statement(seq), target, 'next'),
-                 compile_sequence(rest_statements(seq), 
-                                  target, linkage));
-}
-    </PYTHON>
+def compile_sequence(seq, target, linkage):
+    if is_empty_sequence(seq):
+        return compile_literal(make_literal(None), target, linkage)
+    elif (is_last_statement(seq)
+          or is_return_statement(first_statement(seq))):
+        return compile(first_statement(seq), target, linkage)
+    else:
+        return preserving(llist('env', 'continue'),
+                   compile(first_statement(seq), target, 'next'),
+                   compile_sequence(rest_statements(seq),
+                                    target, linkage))
+</PYTHON>
   </SNIPPET>
   <SPLIT>
     <PYTHON>
@@ -794,41 +786,6 @@ function compile_sequence(seq, target, linkage) {
 
   <SPLIT>
     <PYTHON>
-      <!-- FIXME: This SPLIT.JAVASCRIPT contains a lot of SCHEME. Remove. -->
-      <SUBHEADING>
-	<NAME>
-	  Compiling blocks
-	</NAME>
-      </SUBHEADING>
-
-      <TEXT>
-	A
-	<INDEX>compiler for Python<SUBINDEX>blocks</SUBINDEX></INDEX>
-	block is compiled by prepending an <PYTHONINLINE>assign</PYTHONINLINE> instruction to the compiled
-	body of the block. The assignment extends the current environment by a frame
-	that binds the names declared in the block to the value
-	<PYTHONINLINE>'*unassigned*'</PYTHONINLINE>. This operation
-	both needs and modifies the <PYTHONINLINE>env</PYTHONINLINE> register.
-	<SNIPPET EVAL="no" POSTPADDING="no">
-          <INDEX><DECLARATION>compile_block</DECLARATION></INDEX>
-          <INDEX>scanning out names<SUBINDEX>in compiler</SUBINDEX></INDEX>
-	  <NAME>compile_block</NAME>
-	  <PYTHON>
-function compile_block(stmt, target, linkage) {
-    const body = block_body(stmt);
-    const locals = scan_out_declarations(body);
-    const unassigneds = list_of_unassigned(locals);
-    return append_instruction_sequences(
-               make_instruction_sequence(list('env'), list('env'),
-                   list(assign('env', list(op('extend_environment'),
-                                           constant(locals),
-                                           constant(unassigneds),
-                                           reg('env'))))),
-               compile(body, target, linkage));
-}
-	  </PYTHON>
-	</SNIPPET>
-      </TEXT>
     </PYTHON>
   </SPLIT>
 
@@ -929,7 +886,9 @@ after-lambda
 	  </SCHEME>
 	  <PYTHON>
 	    The function
-	  <PYTHONINLINE>compile_lambda_expression</PYTHONINLINE></PYTHON>
+	  <PYTHONINLINE>compile_lambda_expression</PYTHONINLINE>, by means of
+	  <PYTHONINLINE>compile_function</PYTHONINLINE>, which is also used for
+	  function definitions,</PYTHON>
 	</SPLITINLINE>
 	generates the code for constructing the
 	<SPLITINLINE>
@@ -947,7 +906,7 @@ after-lambda
 	  <PYTHON>function</PYTHON>
 	</SPLITINLINE>
 	object will be constructed at run time by combining the current environment
-	(the environment at the point of <SPLITINLINE><SCHEME>definition</SCHEME><PYTHON>declaration</PYTHON></SPLITINLINE>) with the entry point to the
+	(the environment at the point of <SPLITINLINE><SCHEME>definition</SCHEME><PYTHON>definition</PYTHON></SPLITINLINE>) with the entry point to the
 	compiled
 	<SPLITINLINE>
 	  <SCHEME>procedure</SCHEME>
@@ -983,19 +942,18 @@ after-lambda
 (define (compiled-procedure-env c-proc) (caddr c-proc))
 	  </SCHEME>
 	  <PYTHON>
-function make_compiled_function(entry, env) {
-    return list('compiled_function', entry, env);
-}
-function is_compiled_function(fun) {
-    return is_tagged_list(fun, 'compiled_function');
-}
-function compiled_function_entry(c_fun) {
-    return head(tail(c_fun));
-}
-function compiled_function_env(c_fun) {
-    return head(tail(tail(c_fun)));
-}
-	  </PYTHON>
+def make_compiled_function(entry, env):
+    return llist('compiled_function', entry, env)
+<SHORT_SPACE/>
+def is_compiled_function(fun):
+    return is_tagged_llist(fun, 'compiled_function')
+<SHORT_SPACE/>
+def compiled_function_entry(c_fun):
+    return head(tail(c_fun))
+<SHORT_SPACE/>
+def compiled_function_env(c_fun):
+    return head(tail(tail(c_fun)))
+</PYTHON>
 	</SNIPPET>
 	<LABEL NAME="foot:compiler-ops"/></FOOTNOTE>
 	<SNIPPET EVAL="no">
@@ -1019,30 +977,37 @@ function compiled_function_env(c_fun) {
        after-lambda))))
 	  </SCHEME>
 	  <PYTHON>
-function compile_lambda_expression(exp, target, linkage) {
-    const fun_entry = make_label('entry');
-    const after_lambda = make_label('after_lambda');
-    const lambda_linkage =
-            linkage === 'next' ? after_lambda : linkage;
+def compile_lambda_expression(component, target, linkage):
+    return compile_function(lambda_parameter_symbols(component),
+                            None, None,
+                            make_return_statement(
+                                lambda_body(component)),
+                            target, linkage)
+<ALLOW_BREAK/>
+def compile_function(parameters, locals, globals, body,
+                     target, linkage):
+    fun_entry = make_label('entry')
+    after_lambda = make_label('after_lambda')
+    lambda_linkage = after_lambda if linkage == 'next' else linkage
     return append_instruction_sequences(
                tack_on_instruction_sequence(
                    end_with_linkage(lambda_linkage,
-                       make_instruction_sequence(list('env'),
-                                                 list(target),
-                           list(assign(target,
-                                    list(op('make_compiled_function'),
-                                         label(fun_entry),
-                                         reg('env')))))),
-                   compile_lambda_body(exp, fun_entry)),
-               after_lambda);
-}
-	  </PYTHON>
+                       make_instruction_sequence(llist('env'),
+                                                 llist(target),
+                           llist(assign(target,
+                                 llist(op('make_compiled_function'),
+                                       label(fun_entry),
+                                       reg('env')))))),
+                   compile_function_body(parameters, locals, globals,
+                                         body, fun_entry)),
+               after_lambda)
+</PYTHON>
 	</SNIPPET>
 	<SPLITINLINE>
 	  <SCHEME><SCHEMEINLINE>Compile-lambda</SCHEMEINLINE></SCHEME>
 	  <PYTHON>
 	    The function
-	    <PYTHONINLINE>compile_lambda_expression</PYTHONINLINE>
+	    <PYTHONINLINE>compile_function</PYTHONINLINE>
 	  </PYTHON>
 	</SPLITINLINE>
 	uses the special combiner
@@ -1077,7 +1042,7 @@ function compile_lambda_expression(exp, target, linkage) {
 	  <SCHEME><SCHEMEINLINE>Compile-lambda-body</SCHEMEINLINE></SCHEME>
 	  <PYTHON>
 	    The function
-	    <PYTHONINLINE>compile_lambda_body</PYTHONINLINE>
+	    <PYTHONINLINE>compile_function_body</PYTHONINLINE>
 	  </PYTHON>
 	</SPLITINLINE>
 	constructs the code for the body of the
@@ -1103,13 +1068,28 @@ function compile_lambda_expression(exp, target, linkage) {
 	<SPLITINLINE>
 	  <SCHEME>formal</SCHEME>
 	</SPLITINLINE>
-	parameters to the arguments
-	with which the
+	parameters to the arguments, and of the local and <TT>global</TT> names to their
+	markers, with which the
 	<SPLITINLINE>
 	  <SCHEME>procedure</SCHEME>
 	  <PYTHON>function</PYTHON>
 	</SPLITINLINE>
-	is called.  After this comes the code for the
+	is called.<FOOTNOTE>
+	The list of markers is a constant in the compiled code, but every
+	function application needs a frame of its own, because assignments
+	change the values in the frame. We therefore need another machine
+	operation, which copies the markers each time it appends them to the
+	arguments:
+	<SNIPPET EVAL="no">
+	  <INDEX><DECLARATION>compiled_function_frame_values</DECLARATION></INDEX>
+	  <NAME>compiled_function_frame_values</NAME>
+	  <PYTHON>
+def compiled_function_frame_values(arguments, markers):
+    return append(arguments, map(lambda marker: marker, markers))
+	  </PYTHON>
+	</SNIPPET>
+	</FOOTNOTE>
+	After this comes the code for the
 	
 	<SPLITINLINE>
 	  <SCHEME>
@@ -1146,14 +1126,14 @@ function compile_lambda_expression(exp, target, linkage) {
 	    <PYTHONINLINE>'return'</PYTHONINLINE>
 	    linkage, not the <PYTHONINLINE>'next'</PYTHONINLINE> we
 	    pass as the linkage argument to <PYTHONINLINE>compile</PYTHONINLINE> in
-	    <PYTHONINLINE>compile_lambda_body</PYTHONINLINE>.</FOOTNOTE>
+	    <PYTHONINLINE>compile_function_body</PYTHONINLINE>.</FOOTNOTE>
 	    Since a linkage argument is required, we arbitrarily pick <PYTHONINLINE>'next'</PYTHONINLINE>.
 	  </PYTHON>
 	</SPLIT>
 	<SNIPPET EVAL="no">
 	  <INDEX><DECLARATION>compile_lambda_body</DECLARATION></INDEX>
 	  <NAME>compile_lambda_body</NAME>
-	  <REQUIRES>append_return_undefined</REQUIRES>
+	  <REQUIRES>append_return_none</REQUIRES>
 	  <SCHEME>
 (define (compile-lambda-body exp proc-entry)
   (let ((formals (lambda-parameters exp)))
@@ -1169,24 +1149,32 @@ function compile_lambda_expression(exp, target, linkage) {
      (compile-sequence (lambda-body exp) 'val 'return))))
 	  </SCHEME>
 	  <PYTHON>
-function compile_lambda_body(exp, fun_entry) {
-    const params  = lambda_parameter_symbols(exp);
+def compile_function_body(parameters, locals, globals,
+                          body, fun_entry):
+    symbols = append(parameters, append(locals, globals))
+    markers = append(map(lambda symbol: '*unassigned*', locals),
+                     map(lambda symbol: '*global*', globals))
+    if is_none(markers):
+        add_markers = None
+    else:
+        add_markers = llist(assign(
+            'argl', llist(op('compiled_function_frame_values'),
+                          reg('argl'), constant(markers))))
     return append_instruction_sequences(
-        make_instruction_sequence(list('env', 'fun', 'argl'),
-                                  list('env'),
-            list(fun_entry,
-                 assign('env',
-                        list(op('compiled_function_env'),
-                             reg('fun'))),
-                 assign('env',
-                        list(op('extend_environment'),
-                             constant(params),
-                             reg('argl'),
-                             reg('env'))))),
-        compile(append_return_undefined(lambda_body(exp)),
-                'val', 'next'));
-}
-	  </PYTHON>
+        make_instruction_sequence(llist('env', 'fun', 'argl'),
+                                  llist('env', 'argl'),
+            pair(fun_entry,
+                 pair(assign('env',
+                             llist(op('compiled_function_env'),
+                                   reg('fun'))),
+                      append(add_markers,
+                             llist(assign('env',
+                                       llist(op('extend_environment'),
+                                             constant(symbols),
+                                             reg('argl'),
+                                             reg('env')))))))),
+        compile(append_return_none(body), 'val', 'next'))
+</PYTHON>
 	</SNIPPET>
       </TEXT>
 
@@ -1194,30 +1182,30 @@ function compile_lambda_body(exp, fun_entry) {
 	<PYTHON>
 	  <TEXT>
 	    To ensure that all functions end by executing a return statement,
-	    <PYTHONINLINE>compile_@lambda_@body</PYTHONINLINE>
-	    appends to the lambda body a return statement whose return expression is the literal
-	    <PYTHONINLINE>undefined</PYTHONINLINE>.
-	    To do so, it uses the function <PYTHONINLINE>append_@return_@undefined</PYTHONINLINE>,
+	    <PYTHONINLINE>compile_@function_@body</PYTHONINLINE>
+	    appends to the function body a return statement whose return expression is the literal
+	    <PYTHONINLINE>None</PYTHONINLINE>.
+	    To do so, it uses the function <PYTHONINLINE>append_@return_@none</PYTHONINLINE>,
 	    which constructs the parser<APOS/>s tagged-list representation (from section<SPACE/><REF NAME="sec:representing-expressions"/>) of a 
-	    sequence consisting of the body and a <PYTHONINLINE>return undefined;</PYTHONINLINE> statement.
+	    sequence consisting of the body and a <PYTHONINLINE>return None</PYTHONINLINE> statement.
 	    <SNIPPET EVAL="no">
-	      <NAME>append_return_undefined</NAME>
+	      <NAME>append_return_none</NAME>
 	      <PYTHON>
-function append_return_undefined(body) {
-    return list('sequence', list(body,
-                                 list('return_statement',
-                                      list('literal', undefined))));
-}
-	      </PYTHON>
+def append_return_none(body):
+    return llist('sequence',
+                 llist(body,
+                       llist('return_statement',
+                             llist('literal', None))))
+</PYTHON>
 	    </SNIPPET>
-	    This simple transformation of lambda bodies is a third way to ensure that a
+	    This simple transformation of function bodies is a third way to ensure that a
 	    function that does not return explicitly has the return value
-	    <INDEX>return value<SUBINDEX><USE>undefined</USE> as</SUBINDEX></INDEX>
-	    <PYTHONINLINE>undefined</PYTHONINLINE>.
+	    <INDEX>return value<SUBINDEX><ORDER>None</ORDER><PYTHONINLINE>None</PYTHONINLINE> as</SUBINDEX></INDEX>
+	    <PYTHONINLINE>None</PYTHONINLINE>.
 	    In the metacircular evaluator, we used a return-value object, which also played a
 	    role in stopping a sequence evaluation.
 	    In the explicit-control evaluator, functions that did not return explicitly continued
-	    to an entry point that stored <PYTHONINLINE>undefined</PYTHONINLINE>
+	    to an entry point that stored <PYTHONINLINE>None</PYTHONINLINE>
 	    in <PYTHONINLINE>val</PYTHONINLINE>.
 	    See exercise<SPACE/><REF NAME="ex:append_return_undefined"/> for a more elegant way
 	    to handle insertion of return statements.
@@ -1235,19 +1223,19 @@ function append_return_undefined(body) {
 	  Hint: The answer depends on how we define dead code. One possible (and useful)
 	  definition is <QUOTE>code following a return statement in a sequence</QUOTE><EMDASH/>but
 	  what about code in the consequent
-	  branch of <PYTHONINLINE>if (false) </PYTHONINLINE><LATEXINLINE>$\ldots$</LATEXINLINE> or
+	  branch of <PYTHONINLINE>if False:</PYTHONINLINE> <LATEXINLINE>$\ldots$</LATEXINLINE> or
 	  code following a
 	  call to <PYTHONINLINE>run_forever()</PYTHONINLINE> in exercise<SPACE/><REF NAME="ex:halting-theorem"/>?
 	</TEXT>
       </EXERCISE>
 
       <EXERCISE>
-        The current design of <PYTHONINLINE>append_return_undefined</PYTHONINLINE>
+        The current design of <PYTHONINLINE>append_return_none</PYTHONINLINE>
         is a bit crude: It always appends a
-        <PYTHONINLINE>return undefined;</PYTHONINLINE> to a lambda body, even if there is already a return statement in every execution
+        <PYTHONINLINE>return None</PYTHONINLINE> to a function body, even if there is already a return statement in every execution
 	path of the body. Rewrite
-        <PYTHONINLINE>append_return_undefined</PYTHONINLINE> so that it inserts
-        <PYTHONINLINE>return undefined;</PYTHONINLINE> at the end of only
+        <PYTHONINLINE>append_return_none</PYTHONINLINE> so that it inserts
+        <PYTHONINLINE>return None</PYTHONINLINE> at the end of only
 	those paths that do not contain a return statement. Test your
         solution on the functions below, substituting any expressions for
         <LATEXINLINE>$e_1$</LATEXINLINE> and
@@ -1264,21 +1252,42 @@ function append_return_undefined(body) {
         In <PYTHONINLINE>m</PYTHONINLINE>, no return statement should be added.
 	<SNIPPET EVAL="no" LATEX="yes" POSTPADDING="no">
 	  <PYTHON>
-function t(b) {   function w(b) {    function m(b) {    function h(b1, b2) {
-   if (b) {          if (b) {           if (b) {           if (b1) {
-      $s_1~~$              return $e_1;~$         return $e_1;~$         return $e_1$;
-      (*)                                                  } else {
-   } else {          } else {           } else {              if (b2) {
-      $s_2~~$               $s_1~~$               return $e_2$;             $s_1$
-      (*)               (*)                                      (*)
-   }                 }                  }                     } else {
-   (**)              (*)                                         return $e_2$;
-}                 }                  }                        }
-                                                              (*)
-                                                           }
-                                                           (*)
-                                                        }
-	  </PYTHON>
+def t(b):
+    if b:
+        $s_1$
+        # (*)
+    else:
+        $s_2$
+        # (*)
+    # (**)
+
+def w(b):
+    if b:
+        return $e_1$
+    else:
+        $s_1$
+        # (*)
+    # (*)
+
+<ALLOW_BREAK/>
+def m(b):
+    if b:
+        return $e_1$
+    else:
+        return $e_2$
+
+def h(b1, b2):
+    if b1:
+        return $e_1$
+    else:
+        if b2:
+            $s_1$
+            # (*)
+        else:
+            return $e_2$
+        # (*)
+    # (*)
+</PYTHON>
 	</SNIPPET>
 	<LABEL NAME="ex:append_return_undefined"/>
       </EXERCISE>

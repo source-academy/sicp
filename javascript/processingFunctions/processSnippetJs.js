@@ -66,15 +66,10 @@ const recursiveGetRequires = (name, seen) => {
 export const processSnippetJs = (node, writeTo, fileFormat) => {
   const jsSnippet = node.getElementsByTagName(lang.blockTag)[0];
   if (jsSnippet) {
-    if (node.getAttribute("CHAP") || node.getAttribute("VARIANT")) {
-      writeTo.push(lang.commentPrefix + " ");
-      if (node.getAttribute("CHAP")) {
-        writeTo.push("chapter=" + node.getAttribute("CHAP") + " ");
-      }
-      if (node.getAttribute("VARIANT")) {
-        writeTo.push("variant=" + node.getAttribute("VARIANT") + " ");
-      }
-      writeTo.push("\n");
+    if (node.getAttribute("CHAP")) {
+      writeTo.push(
+        lang.commentPrefix + " chapter=" + node.getAttribute("CHAP") + " \n"
+      );
     }
 
     // JavaScript source for running. Overrides JAVASCRIPT if present.

@@ -66,7 +66,7 @@
 	<REQUIRES>is_variable_4</REQUIRES>
 	<REQUIRES>convert_to_query_syntax</REQUIRES>
 	<REQUIRES>unparse</REQUIRES>
-	<REQUIRES>user_read</REQUIRES>
+	<REQUIRES>read_program</REQUIRES>
 	<EXAMPLE>query_driver_loop_example</EXAMPLE>
 	<SCHEME>
 (define input-prompt ";;; Query input:")
@@ -97,8 +97,8 @@
 input_prompt = 'Query input:'
 output_prompt = 'Query results:'
 def query_driver_loop():
-    input = user_read(input_prompt)
-    if input == '':
+    input = read_program(input_prompt)
+    if is_none(input):
         print('evaluator terminated')
     else:
         expression = parse(input)
@@ -110,8 +110,9 @@ def query_driver_loop():
             print(output_prompt)
             frames = evaluate_query(query, singleton_stream(None))
             print_stream(stream_map(
-                lambda frame: unparse(instantiate_expression(expression,
-                                                             frame)),
+                lambda frame: unparse(
+                    instantiate_expression(expression,
+                                           frame)),
                 frames))
         return query_driver_loop()
 </PYTHON>
@@ -230,20 +231,18 @@ def first_answer(input):
 	  <INDEX><USE>parse</USE><SUBINDEX>in query interpreter</SUBINDEX></INDEX>
 	  <PYTHONINLINE>parse</PYTHONINLINE> to
 	  transform a component of the query language given as a string
-	  into a Python syntax representation. (We append a
-	  semicolon to the input expression string because
-	  <PYTHONINLINE>parse</PYTHONINLINE> expects a statement.)
+	  into a Python syntax representation.
 	  Then we further transform the syntax representation 
 	  to a conceptual level appropriate
 	  for the query system using
 	  <PYTHONINLINE>convert_to_query_syntax</PYTHONINLINE>,
-	  which is declared in section<SPACE/><REF NAME="sec:query-syntax"/>
+	  which is defined in section<SPACE/><REF NAME="sec:query-syntax"/>
 	  along with the predicate
 	  <PYTHONINLINE>is_assertion</PYTHONINLINE>
 	  and the selector
 	  <PYTHONINLINE>assertion_body</PYTHONINLINE>. 
 	  The function <PYTHONINLINE>add_rule_or_assertion</PYTHONINLINE>
-	  is declared in section<SPACE/><REF NAME="sec:query-db"/>.
+	  is defined in section<SPACE/><REF NAME="sec:query-db"/>.
 	  The frames resulting from query evaluation are used to instantiate
 	  the syntax representation, and the result is unparsed into a string for
 	  print. The functions
@@ -251,7 +250,7 @@ def first_answer(input):
 	  <INDEX><USE>instantiate_expression</USE></INDEX>
 	  <PYTHONINLINE>instantiate_expression</PYTHONINLINE> and
 	  <INDEX><USE>unparse</USE><SUBINDEX>in query interpreter</SUBINDEX></INDEX>
-	  <PYTHONINLINE>unparse</PYTHONINLINE> are declared in 
+	  <PYTHONINLINE>unparse</PYTHONINLINE> are defined in 
 	  section<SPACE/><REF NAME="sec:query-syntax"/>.
 	</PYTHON>
       </SPLIT>
@@ -572,7 +571,8 @@ def conjoin(conjuncts, frame_stream):
         return frame_stream
     else:
         return conjoin(rest_conjuncts(conjuncts),
-                       evaluate_query(first_conjunct(conjuncts), frame_stream))
+                       evaluate_query(first_conjunct(conjuncts),
+                                      frame_stream))
 </PYTHON>
       </SNIPPET>
       The
@@ -670,8 +670,10 @@ def disjoin(disjuncts, frame_stream):
         return None
     else:
         return interleave_delayed(
-                   evaluate_query(first_disjunct(disjuncts), frame_stream),
-                   lambda: disjoin(rest_disjuncts(disjuncts), frame_stream))
+                   evaluate_query(first_disjunct(disjuncts),
+                                  frame_stream),
+                   lambda: disjoin(rest_disjuncts(disjuncts),
+                                   frame_stream))
 put('or_', 'evaluate_query', disjoin)
 </PYTHON>
       </SNIPPET>
@@ -732,7 +734,8 @@ put('or_', 'evaluate_query', disjoin)
 	<PYTHON>
 def negate(exps, frame_stream):
     def negate_frame(frame):
-        result = evaluate_query(negated_query(exps), singleton_stream(frame))
+        result = evaluate_query(negated_query(exps),
+                                singleton_stream(frame))
         if is_none(result):
             return singleton_stream(frame)
         else:
@@ -815,8 +818,9 @@ print(first_answer('and_(salary(_person, _amount), python_predicate(_amount &gt;
 	  <PYTHON>
 def python_predicate(exps, frame_stream):
     def check_frame(frame):
-        predicate = instantiate_expression(python_predicate_expression(exps),
-                                           frame)
+        predicate = instantiate_expression(
+            python_predicate_expression(exps),
+            frame)
         if evaluate(predicate, the_global_environment):
             return singleton_stream(frame)
         else:
@@ -1065,7 +1069,7 @@ def check_an_assertion(assertion, query_pat, query_frame):
       object are the same, the match succeeds and we return the frame of
       bindings accumulated so far.  Otherwise, if the pattern is a variable
       <SPLITINLINE><PYTHON>(checked by the function
-      <PYTHONINLINE>is_variable</PYTHONINLINE> declared in
+      <PYTHONINLINE>is_variable</PYTHONINLINE> defined in
       section<SPACE/><REF NAME="sec:query-syntax"/>)</PYTHON></SPLITINLINE>
       we extend the current frame by binding the variable to the data, so
       long as this is consistent with the bindings already in the frame.  If
@@ -1125,7 +1129,8 @@ def pattern_match(pattern, data, frame):
         return extend_if_consistent(pattern, data, frame)
     elif is_pair(pattern) and is_pair(data):
         return pattern_match(tail(pattern), tail(data),
-                             pattern_match(head(pattern), head(data), frame))
+                             pattern_match(head(pattern), head(data),
+                                           frame))
     else:
         return 'failed'
 </PYTHON>
@@ -2012,7 +2017,8 @@ def extend_if_possible(variable, value, frame):
     elif is_variable(value):
         binding = binding_in_frame(value, frame)
         if not is_none(binding):
-            return unify_match(variable, binding_value(binding), frame)
+            return unify_match(variable,
+                               binding_value(binding), frame)
         else:
             return extend(variable, value, frame)
     elif depends_on(value, variable, frame):
@@ -2100,7 +2106,7 @@ def depends_on(expression, variable, frame):
       <INDEX>indexing a data base</INDEX>
       data-base entries as
       possible will be examined in checking a given pattern. For this purpose,
-      we will represent an assertion as a list whose head is a string that
+      we will represent an assertion as a <SPLITINLINE><SCHEME>list</SCHEME><PYTHON>linked list</PYTHON></SPLITINLINE> whose head is a string that
       represents the kind of information of the assertion.
       <SPLITINLINE>
 	<SCHEME>
@@ -2532,7 +2538,8 @@ def interleave_delayed(s1, delayed_s2):
     else:
         return pair(head(s1),
                     lambda: interleave_delayed(delayed_s2(),
-                                               lambda: stream_tail(s1)))
+                                               lambda: stream_tail(
+                                                   s1)))
 </PYTHON>
       </SNIPPET>
     </TEXT>
@@ -2554,7 +2561,7 @@ def interleave_delayed(s1, delayed_s2):
 	<SCHEME>procedure</SCHEME>
 	<PYTHON>function</PYTHON>
       </SPLITINLINE>
-      introduced for ordinary lists in
+      introduced for ordinary <SPLITINLINE><SCHEME>lists</SCHEME><PYTHON>linked lists</PYTHON></SPLITINLINE> in
       section<SPACE/><REF NAME="sec:nested-mappings"/>. Unlike ordinary
       <PYTHONINLINE>flatmap</PYTHONINLINE>, however, we accumulate the streams
       with an interleaving process, rather than simply appending them (see
@@ -2585,7 +2592,8 @@ def flatten_stream(stream):
         return None
     else:
         return interleave_delayed(head(stream),
-                                  lambda: flatten_stream(stream_tail(stream)))
+                                  lambda: flatten_stream(
+                                      stream_tail(stream)))
 </PYTHON>
       </SNIPPET>
     </TEXT>
@@ -2643,7 +2651,7 @@ def singleton_stream(x):
 	  For example, 
 	  <SNIPPET EVAL="no">
 	    <PYTHON>
-parse("job(_x, llist('computer', 'wizard'));")
+parse("job(_x, llist('computer', 'wizard'))")
 	    </PYTHON>
 	  </SNIPPET>
 	  yields
@@ -2667,7 +2675,7 @@ llist('application',
 	  back into a string:
 	  <SNIPPET EVAL="no">
 	    <PYTHON>
-unparse(parse("job(_x, llist('computer', 'wizard'));"))
+unparse(parse("job(_x, llist('computer', 'wizard'))"))
 	    </PYTHON>
 	    <PYTHON_OUTPUT>
 "job(_x, llist('computer', 'wizard'))"
@@ -2690,7 +2698,7 @@ unparse(parse("job(_x, llist('computer', 'wizard'));"))
 	  Using the same example,
 	  <SNIPPET EVAL="no">
 	    <PYTHON>
-convert_to_query_syntax(parse("job(_x, llist('computer', 'wizard'));"))
+convert_to_query_syntax(parse("job(_x, llist('computer', 'wizard'))"))
 	    </PYTHON>
 	  </SNIPPET>
 	  yields
@@ -2710,7 +2718,7 @@ llist('job', llist('name', '_x'), llist('computer', 'wizard'))
 	  <PYTHONINLINE>type</PYTHONINLINE>,
 	  <PYTHONINLINE>contents</PYTHONINLINE>, 
 	  <PYTHONINLINE>is_rule</PYTHONINLINE>, and
-	  <PYTHONINLINE>first_conjunct</PYTHONINLINE> declared below.	  
+	  <PYTHONINLINE>first_conjunct</PYTHONINLINE> defined below.	  
 	  Figure<SPACE/><REF NAME="fig:syntax-abstraction-lp"/> depicts the three
 	  <INDEX>abstraction barriers<SUBINDEX>in query language</SUBINDEX></INDEX>
 	  abstraction barriers used by the query system and how the transformation functions
@@ -2772,7 +2780,8 @@ def new_rule_application_id():
     rule_counter = rule_counter + 1
     return rule_counter
 def make_new_variable(variable, rule_application_id):
-    return make_name(symbol_of_name(variable) + '_' + str(rule_application_id))
+    return make_name(symbol_of_name(variable) + '_'
+                     + str(rule_application_id))
 </PYTHON>
 	  </SNIPPET>
 	</TEXT>
@@ -2790,7 +2799,7 @@ def make_new_variable(variable, rule_application_id):
 	  function expression of an application becomes a tag, except that if 
 	  the symbol is <PYTHONINLINE>'pair'</PYTHONINLINE>
 	  or <PYTHONINLINE>'llist'</PYTHONINLINE>, an (untagged) Python pair
-	  or list is built. This means that
+	  or linked list is built. This means that
 	  <PYTHONINLINE>convert_@to_@query_@syntax</PYTHONINLINE>
 	  interprets
 	  applications of
@@ -2802,8 +2811,8 @@ def make_new_variable(variable, rule_application_id):
 	  <PYTHONINLINE>unify_match</PYTHONINLINE>
 	  of section<SPACE/><REF NAME="sec:query-unify"/> 
 	  can operate directly on the intended pairs and
-	  lists rather than on the syntax representation generated by the parser.
-	  The (one-element) <QUOTE>argument</QUOTE> list of 
+	  linked lists rather than on the syntax representation generated by the parser.
+	  The (one-element) <QUOTE>argument</QUOTE> linked list of 
 	  <PYTHONINLINE>python_predicate</PYTHONINLINE>
 	  remains unprocessed, as explained below.
 	  A variable remains unchanged, and
@@ -2821,9 +2830,11 @@ def convert_to_query_syntax(exp):
         if function_symbol == 'python_predicate':
             return pair(function_symbol, arg_expressions(exp))
         else:
-            processed_args = map(convert_to_query_syntax, arg_expressions(exp))
+            processed_args = map(convert_to_query_syntax,
+                                 arg_expressions(exp))
             if function_symbol == 'pair':
-                return pair(head(processed_args), head(tail(processed_args)))
+                return pair(head(processed_args),
+                            head(tail(processed_args)))
             elif function_symbol == 'llist':
                 return processed_args
             else:
@@ -2860,7 +2871,8 @@ and_(salary(_person, _amount), python_predicate(_amount &gt; 50000))
 	  <SNIPPET EVAL="no">
 	    <PYTHON_OUTPUT>
 llist('and_',
-     llist('salary', llist('name', '_person'), llist('name', '_amount')),
+     llist('salary', llist('name', '_person'),
+           llist('name', '_amount')),
      llist('python_predicate',
           llist('binary_operator_combination',
                '&gt;',
@@ -3014,7 +3026,7 @@ job(_x, llist('computer', 'wizard'))
 instantiate_term(llist('name', '_x'), $g$)
 	    </PYTHON>
 	  </SNIPPET>
-	  returns the list
+	  returns the linked list
 	  <SNIPPET>
 	    <PYTHON_OUTPUT>
 llist('Bitdiddle', 'Ben')
@@ -3112,12 +3124,13 @@ def unparse(exp):
         return literal_to_string(literal_value(exp))
     elif is_name(exp):
         return symbol_of_name(exp)
-    elif is_list_construction(exp):
+    elif is_llist_construction(exp):
         return unparse(make_application(make_name('llist'),
                                         element_expressions(exp)))
     elif is_application(exp) and is_name(function_expression(exp)):
         return (symbol_of_name(function_expression(exp)) + '(' +
-                comma_separated(map(unparse, arg_expressions(exp))) + ')')
+                comma_separated(
+                    map(unparse, arg_expressions(exp))) + ')')
     elif is_binary_operator_combination(exp):
         return ('(' + unparse(first_operand(exp)) + ' ' +
                 operator_symbol(exp) + ' ' +
@@ -3132,12 +3145,13 @@ def unparse(exp):
         return literal_to_string(literal_value(exp))
     elif is_name(exp):
         return symbol_of_name(exp)
-    elif is_list_construction(exp):
+    elif is_llist_construction(exp):
         return unparse(make_application(make_name('llist'),
                                         element_expressions(exp)))
     elif is_application(exp) and is_name(function_expression(exp)):
         return (symbol_of_name(function_expression(exp)) + '(' +
-                comma_separated(map(unparse, arg_expressions(exp))) + ')')
+                comma_separated(
+                    map(unparse, arg_expressions(exp))) + ')')
     elif is_binary_operator_combination(exp):
         return ('(' + unparse(first_operand(exp)) + ' ' +
                 operator_symbol(exp) + ' ' +
@@ -3164,14 +3178,14 @@ def comma_separated(strings):
 	  would work fine without the clause
 	  <SNIPPET>
 	    <PYTHON>
-: is_list_construction(exp)
+: is_llist_construction(exp)
 ? unparse(make_application(make_name('llist'), 
                            element_expressions(exp)))
 	    </PYTHON>
 	  </SNIPPET>
 	  but the output string would be unnecessarily
 	  verbose in cases where pattern variables are instantiated
-	  by lists. In the example above, where processing the query
+	  by linked lists. In the example above, where processing the query
 	  <SNIPPET>
 	    <PYTHON>
 job(_x, llist('computer', 'wizard'))
@@ -3192,34 +3206,35 @@ job(_x, llist('computer', 'wizard'))
 "job(pair('Bitdiddle', pair('Ben', None)), llist('computer', 'wizard'))"
 	  </PYTHON_OUTPUT>
 	  </SNIPPET>
-	  which explicitly constructs the two pairs that make up the first list.
+	  which explicitly constructs the two pairs that make up the first linked list.
           To achieve the more concise formatting used throughout 
 	  section<SPACE/><REF NAME="sec:deductive-info-retrieval"/>,
 	  we inserted the clause to check
-	  if the expression constructs a list, in which case
+	  if the expression constructs a linked list, in which case
 	  we format it as a single application of
-	  <PYTHONINLINE>list</PYTHONINLINE> to the list of element
+	  <PYTHONINLINE>llist</PYTHONINLINE> to the linked list of element
 	  expressions that we extract from the expression.
-	  A list construction is the literal
+	  A linked list construction is the literal
 	  <PYTHONINLINE>None</PYTHONINLINE> or
 	  an application of
 	  <PYTHONINLINE>pair</PYTHONINLINE>
-	  whose second argument is itself a list construction.
+	  whose second argument is itself a linked list construction.
 	  <SNIPPET EVAL="no">
-	    <INDEX><DECLARATION>is_list_construction</DECLARATION></INDEX>
+	    <INDEX><DECLARATION>is_llist_construction</DECLARATION></INDEX>
 	    <NAME>is_list_construction</NAME>
 	    <PYTHON>
-def is_list_construction(exp):
+def is_llist_construction(exp):
     if is_literal(exp):
         return is_none(literal_value(exp))
     elif is_application(exp) and is_name(function_expression(exp)):
         return (symbol_of_name(function_expression(exp)) == 'pair' and
-                is_list_construction(head(tail(arg_expressions(exp)))))
+                is_llist_construction(
+                    head(tail(arg_expressions(exp)))))
     else:
         return False
 </PYTHON>
 	  </SNIPPET>
-	  Extracting the element expressions from a given list construction
+	  Extracting the element expressions from a given linked list construction
 	  amounts to collecting the first arguments of applications of
 	  <PYTHONINLINE>pair</PYTHONINLINE> until the literal
 	  <PYTHONINLINE>None</PYTHONINLINE> is reached.
@@ -3227,19 +3242,19 @@ def is_list_construction(exp):
 	    <INDEX><DECLARATION>element_expressions</DECLARATION></INDEX>
 	    <NAME>element_expressions</NAME>
 	    <PYTHON>
-def element_expressions(list_constr):
-    if is_literal(list_constr):
+def element_expressions(llist_constr):
+    if is_literal(llist_constr):
         return None
     else:
-        args = arg_expressions(list_constr)
+        args = arg_expressions(llist_constr)
         return pair(head(args), element_expressions(head(tail(args))))
 </PYTHON>
 	    <PYTHON_RUN>
-def element_expressions(list_constr):
-    if is_literal(list_constr):
+def element_expressions(llist_constr):
+    if is_literal(llist_constr):
         return None
     else:
-        args = arg_expressions(list_constr)
+        args = arg_expressions(llist_constr)
         return pair(head(args), element_expressions(head(tail(args))))
 </PYTHON_RUN>
 	  </SNIPPET>
@@ -3361,7 +3376,7 @@ def python_predicate_expression(exps):
 	<EXAMPLE>append_to_form_example_5</EXAMPLE>
 	<PYTHON>
 def is_rule(assertion):
-    return is_tagged_list(assertion, 'rule')
+    return is_tagged_llist(assertion, 'rule')
 def conclusion(rule):
     return head(tail(rule))
 <SHORT_SPACE/>
@@ -3613,7 +3628,7 @@ def rule_body(rule):
     <INDEX>frame (query interpreter)<SUBINDEX>representation</SUBINDEX></INDEX>
     
     <TEXT>
-      Frames are represented as lists of bindings, which are
+      Frames are represented as <SPLITINLINE><SCHEME>lists</SCHEME><PYTHON>linked lists</PYTHON></SPLITINLINE> of bindings, which are
       variable-value pairs:
       <SNIPPET POSTPADDING="no">
 	<INDEX><DECLARATION>make_binding</DECLARATION></INDEX>
@@ -3715,7 +3730,8 @@ def disjoin(disjuncts, frame_stream):
         return None
     else:
         return interleave(
-                   evaluate_query(first_disjunct(disjuncts), frame_stream),
+                   evaluate_query(first_disjunct(disjuncts),
+                                  frame_stream),
                    disjoin(rest_disjuncts(disjuncts), frame_stream))
 </PYTHON>
       </SNIPPET>
@@ -3814,13 +3830,12 @@ def flatten_stream(stream):
               (stream-filter ?? stream)))
 	    </SCHEME>
 	    <PYTHON>
-function simple_stream_flatmap(fun, s) {
+def simple_stream_flatmap(fun, s):
     return simple_flatten(stream_map(fun, s))
-}
-function simple_flatten(stream) {
+
+def simple_flatten(stream):
     return stream_map(<METAPHRASE>??</METAPHRASE>,
                       stream_filter(<METAPHRASE>??</METAPHRASE>, stream))
-}
 	    </PYTHON>
           </SNIPPET>
 	</LI>
