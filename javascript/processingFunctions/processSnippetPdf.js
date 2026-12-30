@@ -250,8 +250,11 @@ export const processSnippetPdf = (node, writeTo) => {
         codeEnv +
         "}\n" +
         "\\end{lrbox}" +
-        "\\Usebox{\\UnbreakableBox}\\\\" +
-        "\\pagebreak[0]" +
+        // \pagebreak allows a break after the line it is on, so for Python it
+        // goes before the box, to take effect right after it
+        (lang.key === "py"
+          ? "\\pagebreak[0]\\Usebox{\\UnbreakableBox}\\\\"
+          : "\\Usebox{\\UnbreakableBox}\\\\\\pagebreak[0]") +
         "\\begin{lrbox}{\\UnbreakableBox}" +
         "\\begin{" +
         codeEnv +
@@ -267,7 +270,7 @@ export const processSnippetPdf = (node, writeTo) => {
         codeArr
           .join("")
           .replace(/\n}\nfunction/g, "\n}\n" + separator + "function")
-          .replace(PYTHON_DEF_BREAK, "\n" + separator)
+          .replace(PYTHON_DEF_BREAK, "\n" + separator2)
           .replace(/\n@xxx\s*\n/g, separator)
           .replace(/\n@yyy\n/g, separator2) // smallskip should allow page breaks
           .trim()
@@ -406,7 +409,7 @@ export const processSnippetPdf = (node, writeTo) => {
         lines
           .join("\n")
           .replace(/\n}\nfunction/g, "\n}\n" + separator + "function")
-          .replace(PYTHON_DEF_BREAK, "\n" + separator)
+          .replace(PYTHON_DEF_BREAK, "\n" + separator2)
           .replace(/\n@yyy\n/g, separator2)
           .replace(/\n@xxx\s*\n/g, separator)
           .trim()

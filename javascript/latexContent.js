@@ -1035,7 +1035,7 @@ export const ending = `
 \\phantomsection
 \\addcontentsline{toc}{chapter}{Index}
 \\renewcommand{\\addcontentsline}[3]{}
-\\printindex{${outputBaseName}}{\\vbox{Index\\vspace{8mm}\\newline \\small \\normalfont ${isScheme ? "" : "Page numbers for JavaScript declarations are in \\textit{italics}.\\newline "}Page numbers followed by \\textit{n} indicate footnotes.}}
+\\printindex{${outputBaseName}}{\\vbox{Index\\vspace{8mm}\\newline \\small \\normalfont ${isScheme ? "" : `Page numbers for ${languageName} declarations are in \\textit{italics}.\\newline `}Page numbers followed by \\textit{n} indicate footnotes.}}
 \\renewcommand{\\addcontentsline}[3]{\\oldaddcontentsline{#1}{#2}{#3}}
 
 %% Restore code size
