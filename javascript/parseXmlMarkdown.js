@@ -19,6 +19,7 @@ import { getChildrenByTagName, ancestorHasTag } from "./utilityFunctions.js";
 import { getEdition, getCompanionLanguage } from "./editions.js";
 import replaceTagWithSymbol from "./processingFunctions/replaceTagWithSymbol.js";
 import recursiveProcessPureText from "./processingFunctions/recursiveProcessPureText.js";
+import { latexToText } from "./latexToText";
 
 const lang = getEdition().language;
 const companionTag = getCompanionLanguage().blockTag;
@@ -253,7 +254,18 @@ const processSnippetMarkdown = (node, writeTo) => {
       const arr = [];
       recursiveProcessCodeText(target.firstChild, arr);
       const text = arr.join("");
-      if (/\$[^$]+\$/.test(text) || /\\\[[\s\S]*?\\\]/.test(text)) {
+      const isMath = /\$[^$]+\$/.test(text) || /\\\[[\s\S]*?\\\]/.test(text);
+      // Maths needs to stay outside a code block to be rendered, but only a
+      // one-line pattern survives that: a longer template keeps its lines.
+      if (isMath && text.trim().includes("\n")) {
+        // a code block would show the emphasis of a metavariable literally
+        let code = latexToText(text).trim();
+        for (const meta of Array.from(target.getElementsByTagName("META"))) {
+          const name = meta.firstChild?.nodeValue ?? "";
+          code = code.split("*" + name + "*").join(name);
+        }
+        writeTo.push("\n\n```" + fenceLanguage + "\n" + code + "\n```\n\n");
+      } else if (isMath) {
         const plain = text.replace(/\s+/g, " ").trim();
         if (plain) writeTo.push("\n\n" + plain + "\n\n");
       } else {
