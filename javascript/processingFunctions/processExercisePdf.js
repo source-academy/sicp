@@ -1,11 +1,12 @@
 import { recursiveProcessTextLatex } from "../parseXmlLatex";
+import { getSolution } from "../getSolution";
 import { getChildrenByTagName } from "../utilityFunctions";
 
 let unlabeledEx = 0;
 const processExercisePdf = (node, writeTo) => {
   const label = getChildrenByTagName(node, "LABEL")[0];
   let labelName = "";
-  const solution = node.getElementsByTagName("SOLUTION")[0];
+  const solution = getSolution(node);
   if (solution) {
     if (!label) {
       labelName = "ex:unlabeled" + unlabeledEx;

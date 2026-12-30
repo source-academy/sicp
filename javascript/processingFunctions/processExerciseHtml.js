@@ -1,4 +1,5 @@
 import { recursiveProcessTextHtml } from "../parseXmlHtml";
+import { getSolution } from "../getSolution";
 import { missingExerciseWarning } from "./warnings.js";
 import { referenceStore } from "./processReferenceHtml";
 
@@ -6,7 +7,7 @@ let unlabeledEx = 0;
 const processExerciseHtml = (node, writeTo, chapArrIndex, exercise_count) => {
   const label = node.getElementsByTagName("LABEL")[0];
   let labelName = "";
-  const solution = node.getElementsByTagName("SOLUTION")[0];
+  const solution = getSolution(node);
 
   if (!label) {
     unlabeledEx++;
