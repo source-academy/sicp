@@ -92,6 +92,8 @@ The site has the first chapters of SICPy only. `SICP_PUBLISHED_CHAPTERS` in the 
 
 `yarn compare:scm` compares the Scheme edition with [Andres Raba's online edition](https://github.com/sarabander/sicp) (CC BY-SA 4.0) and writes every difference to `compare_scm/report.md`. The first run downloads the reference, at a pinned commit, into `compare_scm/reference/`. A difference is a question, not a verdict: the reference is a conversion with conventions of its own.
 
+Differences that are meant to stay are listed in `javascript/compareSchemeIntended.json`, each group with its reason, and are left out of the report. An entry is either a line of the report, after its section and kind, or a pair of our wording and the reference's, which matches wherever it occurs. The report names the entries that no longer match anything.
+
 It compares the foreword, the prefaces, the acknowledgments and the five chapters: prose, exercises, footnotes, captions, programs and formulas. Its limits:
 
 * It reads `json_scm`, so it sees what the web output contains: `WEB_ONLY` text, but not `PDF_ONLY` text.
