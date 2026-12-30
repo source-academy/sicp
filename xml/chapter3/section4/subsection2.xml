@@ -526,7 +526,18 @@ concurrent_execute(  () => { x = s(() => x * x)(); },
       </JAVASCRIPT>
     </SNIPPET>
     <LABEL NAME="ex:3_39"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      The values 101, 121, 11 and 100 remain.
+<UL>
+<LI>101: <LATEXINLINE>$P_1$</LATEXINLINE> computes 100 and sets <SCHEMEINLINE>x</SCHEMEINLINE>, and then <LATEXINLINE>$P_2$</LATEXINLINE> increments it.</LI>
+<LI>121: <LATEXINLINE>$P_2$</LATEXINLINE> sets <SCHEMEINLINE>x</SCHEMEINLINE> to 11, and then <LATEXINLINE>$P_1$</LATEXINLINE> squares it.</LI>
+<LI>100: <LATEXINLINE>$P_1$</LATEXINLINE> computes 100, <LATEXINLINE>$P_2$</LATEXINLINE> sets <SCHEMEINLINE>x</SCHEMEINLINE> to 11, and then <LATEXINLINE>$P_1$</LATEXINLINE> sets it to 100.</LI>
+<LI>11: <LATEXINLINE>$P_1$</LATEXINLINE> computes 100, <LATEXINLINE>$P_2$</LATEXINLINE> reads 10, <LATEXINLINE>$P_1$</LATEXINLINE> sets <SCHEMEINLINE>x</SCHEMEINLINE> to 100, and then <LATEXINLINE>$P_2$</LATEXINLINE> sets it to 11. This is possible because the <SCHEMEINLINE>set!</SCHEMEINLINE> of <LATEXINLINE>$P_1$</LATEXINLINE> is not serialized.</LI>
+</UL>
+The value 110 is no longer possible, because <SCHEMEINLINE>x</SCHEMEINLINE> cannot change between the two times that <LATEXINLINE>$P_1$</LATEXINLINE> reads it.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Give all possible values of <SCHEMEINLINE>x</SCHEMEINLINE>
@@ -572,7 +583,17 @@ concurrent_execute(s(() => { x = x * x;     }),
       </JAVASCRIPT>
     </SNIPPET>
     <LABEL NAME="ex:3_40"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      Without serialization, the possible values are 100, 1000, 10000, 100000 and 1000000. <LATEXINLINE>$P_1$</LATEXINLINE> reads <SCHEMEINLINE>x</SCHEMEINLINE> twice and <LATEXINLINE>$P_2$</LATEXINLINE> reads it three times, and each read can happen before or after the other process sets <SCHEMEINLINE>x</SCHEMEINLINE>. The result is the value set last:
+<UL>
+<LI>If <LATEXINLINE>$P_1$</LATEXINLINE> sets last, it sets 100, 10000 or 1000000, depending on whether it read 10 both times, once, or not at all.</LI>
+<LI>If <LATEXINLINE>$P_2$</LATEXINLINE> sets last, it sets 1000, 10000, 100000 or 1000000, depending on how many of its reads happen after <LATEXINLINE>$P_1$</LATEXINLINE> has set <SCHEMEINLINE>x</SCHEMEINLINE> to 100.</LI>
+</UL>
+With serialized procedures, one process runs after the other, and the only possible value is 1000000.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     <LABEL NAME="ex:bensconcern"/>
@@ -634,7 +655,11 @@ function make_account(balance) {
     because allowing unserialized access to the bank balance can
     result in anomalous behavior.  Do you agree?  Is there any
     scenario that demonstrates Ben<APOS/>s concern?
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      No. Each transaction changes <SCHEMEINLINE>balance</SCHEMEINLINE> with a single <SCHEMEINLINE>set!</SCHEMEINLINE>, so there is no moment at which the balance has an intermediate value. Reading it without the serializer returns the balance either before or after a transaction, and a serialized read that happens at the same moment could return either of these just as well. The reading process does not change anything, so it cannot disturb a withdrawal or a deposit. (This assumes that reading and writing the variable are themselves indivisible.)
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Ben Bitdiddle suggests that it<APOS/>s a waste of time to
@@ -732,7 +757,12 @@ function make_account(balance) {
     <JAVASCRIPT><JAVASCRIPTINLINE>make_account</JAVASCRIPTINLINE></JAVASCRIPT>
     </SPLITINLINE>?
     <LABEL NAME="ex:3_42"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      The change is safe, and it makes no difference to the concurrency that is allowed. What keeps procedures from being interleaved is that they were created by the same serializer and therefore use the same mutex. This holds whether <SCHEMEINLINE>(protected withdraw)</SCHEMEINLINE> is evaluated for every message or only once. If two processes call the same serialized procedure, one of them acquires the mutex and the other waits, and each call has its own environment for its arguments and result.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>serializer<CLOSE/></INDEX>
 
@@ -1045,7 +1075,18 @@ function serialized_exchange(account1, account2) {
     even this condition would be violated if we did not serialize the
     transactions on individual accounts.
     <LABEL NAME="ex:exchange-bug"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      <B>Sequential exchanges.</B> An exchange that runs alone only swaps the balances of two accounts, so it permutes the balances. After any number of exchanges, the balances are still 10, 20 and 30 in some order.
+<P/>
+<B>The first version of the exchange.</B> Let the balances of A, B and C be 10, 20 and 30, and let one process exchange A and B while another exchanges B and C. Both first read the balances, so the first computes a difference of <LATEXINLINE>$-10$</LATEXINLINE> between A and B, and the second a difference of <LATEXINLINE>$-10$</LATEXINLINE> between B and C. Then the first withdraws <LATEXINLINE>$-10$</LATEXINLINE> from A, making it 20; the second withdraws <LATEXINLINE>$-10$</LATEXINLINE> from B, making it 30, and deposits <LATEXINLINE>$-10$</LATEXINLINE> into C, making it 20; and the first deposits <LATEXINLINE>$-10$</LATEXINLINE> into B, making it 20. All three balances are now 20.
+<P/>
+<B>The sum is preserved.</B> Each exchange withdraws an amount from one account and deposits the same amount into another. Since every withdrawal and deposit is serialized on its account, each one takes full effect, and the sum of the balances is the same after all of them.
+<P/>
+<B>Without serialization.</B> In the scenario above, let both processes access the balance of B (which is 20) before either of them changes it. The first computes <LATEXINLINE>$20 + (-10) = 10$</LATEXINLINE> and the second <LATEXINLINE>$20 - (-10) = 30$</LATEXINLINE>. If the second writes last, B ends up with 30, while A and C are 20: the sum is 70 instead of 60.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Consider the problem of
@@ -1118,7 +1159,12 @@ function transfer(from_account, to_account, amount) {
     </SPLITINLINE>
     is at least <SCHEMEINLINE>amount</SCHEMEINLINE>.)
     <LABEL NAME="ex:3_44"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      Louis is wrong. The amount to be transferred is given, and it does not depend on the balance of either account. The withdrawal and the deposit are each serialized, and whatever happens between them, both change the accounts by the same amount. In the exchange problem, on the other hand, the amount is computed from the two balances, which may change before the money is moved. There, reading the balances and moving the money must happen without interference.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Louis Reasoner thinks our bank-account system is unnecessarily complex
@@ -1240,7 +1286,12 @@ display(my_account("balance"));
     </SPLITINLINE>
     is called.
     <LABEL NAME="ex:export-serializer"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      With Louis<APOS/>s change, <SCHEMEINLINE>serialized-exchange</SCHEMEINLINE> deadlocks. It protects <SCHEMEINLINE>exchange</SCHEMEINLINE> with the serializers of both accounts, and <SCHEMEINLINE>exchange</SCHEMEINLINE> then calls the <SCHEMEINLINE>withdraw</SCHEMEINLINE> procedure of an account, which is now serialized with one of the same serializers. That call waits for the mutex to be released, but the mutex is held by the exchange that is waiting for the call to return.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>serializer<SUBINDEX>with multiple shared resources<CLOSE/></SUBINDEX></INDEX>
   <INDEX>shared resources<CLOSE/></INDEX>
@@ -1664,7 +1715,19 @@ function test_and_set(cell) {
     </SPLITINLINE> 
     to acquire the mutex at the same time.
     <LABEL NAME="ex:atomic-test-and-set"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution by GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>, translated from Chinese:<P/>
+      If <SCHEMEINLINE>test-and-set!</SCHEMEINLINE> is not atomic, two processes <LATEXINLINE>$P_1$</LATEXINLINE> and <LATEXINLINE>$P_2$</LATEXINLINE> can interleave like this:
+<OL>
+<LI><LATEXINLINE>$P_1$</LATEXINLINE> tests the cell and finds it false.</LI>
+<LI><LATEXINLINE>$P_2$</LATEXINLINE> tests the cell and also finds it false.</LI>
+<LI><LATEXINLINE>$P_1$</LATEXINLINE> sets the contents of the cell to true.</LI>
+<LI><LATEXINLINE>$P_2$</LATEXINLINE> sets the contents of the cell to true.</LI>
+</OL>
+For both processes, <SCHEMEINLINE>test-and-set!</SCHEMEINLINE> returns false, so both acquire the mutex at the same time.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     <LABEL NAME="ex:semaphore"/>
@@ -1694,7 +1757,59 @@ function test_and_set(cell) {
         operations.
       </LI>
     </OL>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      In both versions, the semaphore counts the number of processes that may still acquire it, and a process that finds the count at zero tries again.
+<OL>
+<LI>With a mutex that protects the count:
+      <SNIPPET>
+        <SCHEME>
+(define (make-semaphore n)
+  (let ((mutex (make-mutex)))
+    (define (semaphore m)
+      (cond ((eq? m 'acquire)
+             (mutex 'acquire)
+             (if (&gt; n 0)
+                 (begin (set! n (- n 1))
+                        (mutex 'release))
+                 (begin (mutex 'release)
+                        (semaphore 'acquire))))
+            ((eq? m 'release)
+             (mutex 'acquire)
+             (set! n (+ n 1))
+             (mutex 'release))))
+    semaphore))
+        </SCHEME>
+      </SNIPPET>
+      </LI>
+<LI>With <SCHEMEINLINE>test-and-set!</SCHEMEINLINE>, a cell takes the place of the mutex:
+      <SNIPPET>
+        <SCHEME>
+(define (make-semaphore n)
+  (let ((cell (list false)))
+    (define (lock!)
+      (if (test-and-set! cell)
+          (lock!)))
+    (define (semaphore m)
+      (cond ((eq? m 'acquire)
+             (lock!)
+             (if (&gt; n 0)
+                 (begin (set! n (- n 1))
+                        (clear! cell))
+                 (begin (clear! cell)
+                        (semaphore 'acquire))))
+            ((eq? m 'release)
+             (lock!)
+             (set! n (+ n 1))
+             (clear! cell))))
+    semaphore))
+        </SCHEME>
+      </SNIPPET>
+      </LI>
+</OL>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>serializer<SUBINDEX>implementing<CLOSE/></SUBINDEX></INDEX>
 
@@ -1837,7 +1952,46 @@ function test_and_set(cell) {
     so that each account is created with a number, which can be accessed by
     sending an appropriate message.)
     <LABEL NAME="ex:deadlock-avoid"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      Solution adapted from GitHub user <LINK address="https://github.com/hjcapple/reading-sicp">hjcapple</LINK>:
+      A deadlock needs a cycle of processes, each holding an account and waiting for an account that the next one holds. If every process acquires the account with the smaller number first, a process that holds an account only waits for one with a larger number. Going around such a cycle, the numbers would increase forever, which is impossible.
+      <SNIPPET>
+        <SCHEME>
+(define (make-account-and-serializer id balance)
+  (define (withdraw amount)
+    (if (&gt;= balance amount)
+        (begin (set! balance (- balance amount))
+               balance)
+        "Insufficient funds"))
+  (define (deposit amount)
+    (set! balance (+ balance amount))
+    balance)
+  (let ((balance-serializer (make-serializer)))
+    (define (dispatch m)
+      (cond ((eq? m 'id) id)
+            ((eq? m 'withdraw) withdraw)
+            ((eq? m 'deposit) deposit)
+            ((eq? m 'balance) balance)
+            ((eq? m 'serializer) balance-serializer)
+            (else (error "Unknown request - - MAKE-ACCOUNT"
+                         m))))
+    dispatch))
+
+(define (serialized-exchange account1 account2)
+  (let ((serializer1 (account1 'serializer))
+        (serializer2 (account2 'serializer)))
+    (if (&lt; (account1 'id) (account2 'id))
+        ((serializer1 (serializer2 exchange))
+         account1
+         account2)
+        ((serializer2 (serializer1 exchange))
+         account1
+         account2))))
+        </SCHEME>
+      </SNIPPET>
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <EXERCISE>
     Give a scenario where the deadlock-avoidance mechanism described
@@ -1853,7 +2007,11 @@ function test_and_set(cell) {
     must get access to some shared resources before it can know which additional
     shared resources it will require.)
     <LABEL NAME="ex:deadlock-cannot-avoid"/>
-  </EXERCISE>
+  <SOLUTION>
+    <SCHEME>
+      The mechanism needs each process to know all the accounts that it will use before it acquires the first of them. Suppose a transfer must first lock an account and read it to find out which other account it needs, for example a standing order recorded in the account that covers an overdraft from a second account. If account 1 is covered by account 2 and account 2 by account 1, one process locks account 1 and then finds that it needs account 2, while another locks account 2 and then finds that it needs account 1. The second process already holds the account with the larger number, and cannot acquire the smaller one first without giving up what it holds. Both wait forever.
+    </SCHEME>
+  </SOLUTION></EXERCISE>
 
   <INDEX>concurrency<SUBINDEX>deadlock<CLOSE/></SUBINDEX></INDEX>
   <INDEX>deadlock<CLOSE/></INDEX>
