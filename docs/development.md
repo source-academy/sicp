@@ -28,6 +28,10 @@ yarn install --frozen-lockfile
 
 The figures that LaTeX includes are PDF files made from the SVG files with [Inkscape](https://inkscape.org/) and committed to the repository. After adding or changing a figure, run `make svgs` in `scripts/`; a new figure of SICP JS or of the original also needs a line in `scripts/Makefile`.
 
+### The JSON files
+
+`yarn json` writes one file per section, which the [frontend](https://github.com/source-academy/frontend) renders. A file is an array of nodes. A node has a `tag` and, depending on the tag, a `body` (its text), a `child` (an array of nodes) and an `id`. The tags are mostly those of the XML, with a few of the output's own, such as `#text`, `LATEX` and `TITLE`; `javascript/parseXmlJson.js` defines them.
+
 ### Trying the interactive textbook locally
 
 ```bash
