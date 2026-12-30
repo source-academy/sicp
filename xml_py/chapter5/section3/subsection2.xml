@@ -72,13 +72,13 @@
 (accumulate + 0 (filter odd? (enumerate-interval 0 n)))
       </SCHEME>
       <PYTHON>
-reduce((x, y) => x + y,
+reduce(lambda x, y: x + y,
        0,
        filter(is_odd, enumerate_interval(0, n)))
       </PYTHON>
     </SNIPPET>
-    constructs two lists: the enumeration and the result of filtering
-    the enumeration.  When the accumulation is complete, these lists are
+    constructs two linked lists: the enumeration and the result of filtering
+    the enumeration.  When the accumulation is complete, these linked lists are
     no longer needed, and the allocated memory can be reclaimed.  If we
     can arrange to collect all the garbage periodically, and if this turns
     out to recycle memory at about the same rate at which we construct new
@@ -110,7 +110,7 @@ reduce((x, y) => x + y,
       <PYTHON><PYTHONINLINE>tail</PYTHONINLINE></PYTHON>
     </SPLITINLINE>
     operations starting from the pointers that are currently in the machine
-    registers.<FOOTNOTE>We assume here that the stack is represented as a list
+    registers.<FOOTNOTE>We assume here that the stack is represented as a linked list
     as described in section<SPACE/><REF NAME="sec:memory-as-vectors"/>, so that
     items on the stack are accessible via the pointer in the stack
     register.</FOOTNOTE>  Any memory cell that is not so accessible may be
@@ -213,9 +213,9 @@ reduce((x, y) => x + y,
     <INDEX><USE>root</USE> register</INDEX>
     <SCHEMEINLINE>root</SCHEMEINLINE> that contains a pointer to a structure
     that eventually points at all accessible data.  This can be arranged by
-    storing the contents of all the machine registers in a preallocated list
+    storing the contents of all the machine registers in a preallocated linked list
     pointed at by <SCHEMEINLINE>root</SCHEMEINLINE> just before starting
-    garbage collection.<FOOTNOTE>This list of
+    garbage collection.<FOOTNOTE>This linked list of
     registers does not
     include
     the registers used by the storage-allocation
@@ -508,9 +508,10 @@ gc-loop
       </SCHEME>
       <PYTHON>
 'gc_loop',
-  test(list(op('==='), reg('scan'), reg('free'))),
+  test(llist(op('=='), reg('scan'), reg('free'))),
   branch(label('gc_flip')),
-  assign('old', list(op('vector_ref'), reg('new_heads'), reg('scan'))),
+  assign('old', llist(op('vector_ref'), 
+                     reg('new_heads'), reg('scan'))),
   assign('relocate_continue', label('update_head')),
   go_to(label('relocate_old_result_in_new')),
       </PYTHON>
@@ -563,17 +564,17 @@ update-cdr
       </SCHEME>
       <PYTHON>
 'update_head',
-  perform(list(op('vector_set'), 
+  perform(llist(op('vector_set'), 
                reg('new_heads'), reg('scan'), reg('new'))),
-  assign('old', list(op('vector_ref'), 
+  assign('old', llist(op('vector_ref'), 
                      reg('new_tails'), reg('scan'))),
   assign('relocate_continue', label('update_tail')),
   go_to(label('relocate_old_result_in_new')),
 
 'update_tail',
-  perform(list(op('vector_set'), 
+  perform(llist(op('vector_set'), 
                reg('new_tails'), reg('scan'), reg('new'))),
-  assign('scan', list(op('+'), reg('scan'), constant(1))),
+  assign('scan', llist(op('+'), reg('scan'), constant(1))),
   go_to(label('gc_loop')),
       </PYTHON>
     </SNIPPET>
@@ -736,37 +737,37 @@ already-moved
       </SCHEME>
       <PYTHON>
 'relocate_old_result_in_new',
-  test(list(op('is_pointer_to_pair'), reg('old'))),
+  test(llist(op('is_pointer_to_pair'), reg('old'))),
   branch(label('pair')),
   assign('new', reg('old')),
   go_to(reg('relocate_continue')),
 'pair',
-  assign('oldht', list(op('vector_ref'), 
+  assign('oldht', llist(op('vector_ref'), 
                        reg('the_heads'), reg('old'))),
-  test(list(op('is_broken_heart'), reg('oldht'))),
+  test(llist(op('is_broken_heart'), reg('oldht'))),
   branch(label('already_moved')),
-  assign('new', reg('free')),     // new location for pair
-  // Update $\texttt{free}$ pointer
-  assign('free', list(op('+'), reg('free'), constant(1))),
-  // Copy the head and tail to new memory
-  perform(list(op('vector_set'),
+  assign('new', reg('free')),  # new location for pair
+  # Update $\texttt{free}$ pointer
+  assign('free', llist(op('+'), reg('free'), constant(1))),
+  # Copy the head and tail to new memory
+  perform(llist(op('vector_set'),
                reg('new_heads'), reg('new'),
                reg('oldht'))),
-  assign('oldht', list(op('vector_ref'), 
+  assign('oldht', llist(op('vector_ref'), 
                        reg('the_tails'), reg('old'))),
-  perform(list(op('vector_set'),
+  perform(llist(op('vector_set'),
                reg('new_tails'), reg('new'),
                reg('oldht'))),
-  // Construct the broken heart
-  perform(list(op('vector_set'),
+  # Construct the broken heart
+  perform(llist(op('vector_set'),
                reg('the_heads'), reg('old'),
                constant('broken_heart'))),
-  perform(list(op('vector_set'),
+  perform(llist(op('vector_set'),
                reg('the_tails'), reg('old'),
                reg('new'))),
   go_to(reg('relocate_continue')),
 'already_moved',
-  assign('new', list(op('vector_ref'), 
+  assign('new', llist(op('vector_ref'), 
                      reg('the_tails'), reg('old'))),
   go_to(reg('relocate_continue')),
       </PYTHON>
