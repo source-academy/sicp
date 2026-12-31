@@ -127,6 +127,7 @@ const validTags = new Set([
   "LI",
   "REQUIRES",
   "SCHEMEREQUIRES",
+  "SCHEMEEXPECTED",
   "EXAMPLE",
 
   // Epigraph

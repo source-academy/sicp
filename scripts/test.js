@@ -371,6 +371,8 @@ const SCM_ERROR_PREFIX = "SICP-TEST-ERROR: ";
 // (which matches on line-start) would miss it.
 const schemeDriver = program_path => `
 (param:suppress-loading-message? #t)
+; MIT/GNU Scheme folds symbols to lower case unless told not to.
+(param:reader-fold-case? #f)
 ; The book uses nil for the empty list, which MIT/GNU Scheme does not define.
 (define nil '())
 (define sicp-test-result
