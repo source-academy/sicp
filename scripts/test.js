@@ -91,6 +91,11 @@ const NEEDS_OTHER_EVALUATOR =
 // The same for the SICPy programs that are written for those languages.
 const PY_NEEDS_OTHER_EVALUATOR = /[\\/]\d+_prime_sum_pair_non_det\.py$/;
 
+// The sections of the Scheme edition whose programs need another evaluator: those above, and
+// 4.4.1 to 4.4.3, where the programs are written in the query language.
+const SCM_NEEDS_OTHER_EVALUATOR =
+  /chapter4[\\/]section4[\\/]subsection[123][\\/]/;
+
 // The generator writes the expected output as a trailing comment, using the
 // edition's line-comment marker: "// expected: ..." (JS), "# expected: ..."
 // (Python), or "; expected: ..." (Scheme). See
@@ -277,11 +282,10 @@ async function test_python(file_path, expected_output) {
 }
 
 /**
- * Minimal recursive-descent parser for a single printed Scheme value
- * (numbers, #t/#f, strings, symbols, lists), for structural comparison
- * against toStruct()'s JS/Python-literal parse of the "expected:" trailer.
- * Not a full reader (no dotted pairs, quote shorthand, vectors, ...) —
- * sufficient for the scalar and list-shaped results SICP programs return.
+ * Reads one printed Scheme value into the shape of the "expected:" trailers,
+ * which are written as SICP JS results: a pair is a two-element array and the
+ * empty list is null. Exact fractions become numbers. Vectors and quote
+ * shorthand are not read.
  */
 function schemeToStruct(text) {
   let i = 0;
@@ -300,13 +304,20 @@ function schemeToStruct(text) {
   function parseList() {
     i++; // '('
     const items = [];
+    let tail = null;
     skipWs();
     while (i < text.length && text[i] !== ")") {
-      items.push(parseOne());
+      const item = parseOne();
       skipWs();
+      if (item === "." && items.length > 0) {
+        tail = parseOne();
+        skipWs();
+      } else {
+        items.push(item);
+      }
     }
     i++; // ')'
-    return items;
+    return items.reduceRight((rest, item) => [item, rest], tail);
   }
 
   function parseString() {
@@ -331,6 +342,8 @@ function schemeToStruct(text) {
     const token = text.slice(start, i);
     if (token === "#t") return true;
     if (token === "#f") return false;
+    const fraction = /^(-?\d+)\/(\d+)$/.exec(token);
+    if (fraction) return Number(fraction[1]) / Number(fraction[2]);
     if (token !== "" && !Number.isNaN(Number(token))) return Number(token);
     return token; // symbol, treated like a JS/Python string
   }
@@ -358,6 +371,8 @@ const SCM_ERROR_PREFIX = "SICP-TEST-ERROR: ";
 // (which matches on line-start) would miss it.
 const schemeDriver = program_path => `
 (param:suppress-loading-message? #t)
+; The book uses nil for the empty list, which MIT/GNU Scheme does not define.
+(define nil '())
 (define sicp-test-result
   (ignore-errors (lambda () (load ${JSON.stringify(Path.resolve(program_path))}))))
 (newline)
@@ -396,7 +411,8 @@ async function test_scheme(file_path, expected_output) {
     const ok =
       structEq(schemeToStruct(resultText), toStruct(expected_output)) ||
       resultText === expected_output.trim() ||
-      `'${resultText}'` === expected_output.trim();
+      `'${resultText}'` === expected_output.trim() ||
+      (expected_output.trim() === "undefined" && resultText === "#!unspecific");
 
     if (ok) {
       console.log(colors.green("PASS"));
@@ -437,6 +453,13 @@ async function test_source(file_path) {
     return test_python(file_path, expected_output);
   }
   if (IS_SCHEME) {
+    if (
+      NEEDS_OTHER_EVALUATOR.test(file_path) ||
+      SCM_NEEDS_OTHER_EVALUATOR.test(file_path)
+    ) {
+      console.log(`${file_path}: SKIPPED, it needs another evaluator`);
+      return;
+    }
     return test_scheme(file_path, expected_output);
   }
 
