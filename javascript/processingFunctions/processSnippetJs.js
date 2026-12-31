@@ -19,6 +19,13 @@ const requiredNames = node =>
     Array.from(node.getElementsByTagName(tag), e => e.firstChild.nodeValue)
   );
 
+// The names of the examples of a snippet. SCHEMEEXAMPLE adds to EXAMPLE an
+// example that only the Scheme code has.
+const exampleNames = node =>
+  ["EXAMPLE", ...(lang.key === "scm" ? ["SCHEMEEXAMPLE"] : [])].flatMap(tag =>
+    Array.from(node.getElementsByTagName(tag), e => e.firstChild.nodeValue)
+  );
+
 export const setupSnippetsJs = node => {
   const snippets = node.getElementsByTagName("SNIPPET");
   for (let i = 0; snippets[i]; i++) {
@@ -109,9 +116,9 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
     for (const requirement of requiredNames(node)) {
       recursiveGetRequires(requirement, reqSet);
     }
-    const examples = node.getElementsByTagName("EXAMPLE");
-    for (let i = 0; examples[i]; i++) {
-      const exampleNode = snippetStore[examples[i].firstChild.nodeValue];
+    const examples = exampleNames(node);
+    for (const example of examples) {
+      const exampleNode = snippetStore[example];
       if (exampleNode) {
         for (const requirement of exampleNode.requireNames) {
           recursiveGetRequires(requirement, reqSet);
@@ -129,8 +136,7 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
     }
     let reqStr = reqArr.join("");
     const exampleArr = [];
-    for (let i = 0; examples[i]; i++) {
-      const example = examples[i].firstChild.nodeValue;
+    for (const example of examples) {
       if (snippetStore[example]) {
         exampleArr.push("\n\n");
         exampleArr.push(snippetStore[example].codeStr);

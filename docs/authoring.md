@@ -33,7 +33,8 @@ In the rest of this page, `JAVASCRIPT` stands for `PYTHON` too: the tags `JAVASC
 | `NAME` | the name by which other snippets refer to this one |
 | `REQUIRES` | a snippet that the runnable program includes first, with its own requirements. A snippet with `REQUIRES` needs a `NAME`, and requirements must not form a cycle |
 | `SCHEMEREQUIRES` | like `REQUIRES`, for a requirement of the Scheme code only |
-| `SCHEMEEXPECTED` | the expected value of the Scheme program, where it differs from `EXPECTED` |
+| `SCHEMEEXPECTED` | the expected value of the Scheme program, where it differs from `EXPECTED` or only Scheme has one |
+| `SCHEMEEXAMPLE` | like `EXAMPLE`, for an example that only the Scheme code has |
 | `EXAMPLE` | a snippet that the runnable program appends |
 | `EXPECTED` | the value of the program, checked by the tests |
 | `JAVASCRIPT` | the program as shown |
