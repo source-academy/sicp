@@ -154,7 +154,11 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
       writeTo.push(reqStr);
       writeTo.push(codeStr_run);
       writeTo.push(exampleStr);
-      const expectedNode = node.getElementsByTagName("EXPECTED")[0];
+      // SCHEMEEXPECTED is for results that differ in the Scheme edition only.
+      const expectedNode =
+        (lang.key === "scm" &&
+          node.getElementsByTagName("SCHEMEEXPECTED")[0]) ||
+        node.getElementsByTagName("EXPECTED")[0];
       if (expectedNode) {
         // An empty <EXPECTED></EXPECTED> has no firstChild; treat it as the
         // empty string (e.g. a value-less Python statement that prints nothing).
