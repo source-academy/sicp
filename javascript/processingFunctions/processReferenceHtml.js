@@ -8,6 +8,8 @@ export const referenceStore = {};
 let chapter_number = 0;
 let subsubsection_count;
 let fig_count;
+let continued;
+let continuation;
 let foot_count;
 let ex_count;
 let unlabeledEx = 0;
@@ -31,6 +33,8 @@ export const setupReferences = (node, filename) => {
   if (chapter_number != chapterIndex.substring(0, 1)) {
     chapter_number = chapterIndex.substring(0, 1);
     fig_count = 0;
+    continued = false;
+    continuation = 0;
     ex_count = 0;
   }
 
@@ -64,6 +68,7 @@ export const setupReferences = (node, filename) => {
 
     let href;
     let displayName;
+    let anchor;
     if (ref_type == "chap") {
       displayName = chapterIndex;
       href = `${chapterIndex}.html`;
@@ -77,9 +82,18 @@ export const setupReferences = (node, filename) => {
         href = `${chapterIndex}.html`;
       }
     } else if (ref_type == "fig") {
-      fig_count++;
+      // As in the PDF, the figure after a CONTINUED one keeps its number; only
+      // its anchor differs.
+      if (continued) {
+        continuation++;
+      } else {
+        continuation = 0;
+        fig_count++;
+      }
+      continued = label.parentNode.getAttribute("CONTINUED") === "yes";
       displayName = `${chapter_number}.${fig_count}`;
-      href = `${chapterIndex}.html#fig_${displayName}`;
+      anchor = continuation ? `${displayName}-${continuation}` : displayName;
+      href = `${chapterIndex}.html#fig_${anchor}`;
     } else if (ref_type == "foot") {
       // Retrieve count from the parent node, setup before this loop
       foot_count = label.parentNode.footnote_count;
@@ -90,7 +104,7 @@ export const setupReferences = (node, filename) => {
     }
 
     //console.log(referenceName + " added");
-    referenceStore[referenceName] = { href, displayName, chapterIndex };
+    referenceStore[referenceName] = { href, displayName, chapterIndex, anchor };
   }
 
   // set up exercise references separately
