@@ -8,7 +8,11 @@ import { chapterIndex } from "../parseXmlJson";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { processRuneModule } from "./processModuleImports.js";
 import { getEdition } from "../editions.js";
-import { requiredNames, exampleNames } from "./processSnippetJs.js";
+import {
+  requiredNames,
+  exampleNames,
+  runInEvaluator
+} from "./processSnippetJs.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
@@ -207,6 +211,13 @@ export const processSnippetJson = (node, snippet) => {
           "\n\n" + processRuneModule(reqStr + " " + codeStr_run + exampleStr);
       }
 
+      const unwrapped = reqStr + "\n\n" + codeStr_run + exampleStr;
+      const program = runInEvaluator(
+        node,
+        unwrapped,
+        snippetStore,
+        recursiveGetRequires
+      );
       const compressed = lzString.compressToEncodedURIComponent(
         lang.commentPrefix +
           " " +
@@ -214,10 +225,7 @@ export const processSnippetJson = (node, snippet) => {
           " " +
           chapterIndex +
           importStatement +
-          reqStr +
-          "\n\n" +
-          codeStr_run +
-          exampleStr
+          program
       );
 
       // The frontend's embedded evaluator reads this hash to pick which
@@ -225,7 +233,11 @@ export const processSnippetJson = (node, snippet) => {
       // handleHash), by the names of the language directory.
       const makeHash = program => makePlaygroundHash(lang.key, chap, program);
 
-      if (reqStr) {
+      if (program !== unwrapped) {
+        // The evaluator and the opening of its call precede the code too.
+        const before = program.slice(0, program.lastIndexOf(codeStr_run));
+        addToSnippet("prependLength", before.split("\n").length - 2, snippet);
+      } else if (reqStr) {
         let prependLength = reqStr.split("\n").length;
         if (importStatement) {
           prependLength += 2;

@@ -91,10 +91,11 @@ const NEEDS_OTHER_EVALUATOR =
 // The same for the SICPy programs that are written for those languages.
 const PY_NEEDS_OTHER_EVALUATOR = /[\\/]\d+_prime_sum_pair_non_det\.py$/;
 
-// The sections of the Scheme edition whose programs need another evaluator: those above, and
-// 4.4.1 to 4.4.3, where the programs are written in the query language.
+// The sections of the Scheme edition whose programs need another evaluator: 3.4.2, 4.3, and
+// 4.4.1 to 4.4.3, where the programs are written in the query language. Those of 4.2.1 run in
+// the lazy evaluator of the book.
 const SCM_NEEDS_OTHER_EVALUATOR =
-  /chapter4[\\/]section4[\\/]subsection[123][\\/]/;
+  /chapter3[\\/]section4[\\/]subsection2[\\/]|chapter4[\\/]section3[\\/]|chapter4[\\/]section4[\\/]subsection[123][\\/]/;
 
 // The generator writes the expected output as a trailing comment, using the
 // edition's line-comment marker: "// expected: ..." (JS), "# expected: ..."
@@ -457,10 +458,7 @@ async function test_source(file_path) {
     return test_python(file_path, expected_output);
   }
   if (IS_SCHEME) {
-    if (
-      NEEDS_OTHER_EVALUATOR.test(file_path) ||
-      SCM_NEEDS_OTHER_EVALUATOR.test(file_path)
-    ) {
+    if (SCM_NEEDS_OTHER_EVALUATOR.test(file_path)) {
       console.log(`${file_path}: SKIPPED, it needs another evaluator`);
       return;
     }
