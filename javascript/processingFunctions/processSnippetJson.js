@@ -8,6 +8,7 @@ import { chapterIndex } from "../parseXmlJson";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { processRuneModule } from "./processModuleImports.js";
 import { getEdition } from "../editions.js";
+import { requiredNames, exampleNames } from "./processSnippetJs.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
@@ -25,22 +26,28 @@ export const setupSnippetsJson = node => {
       jsRunSnippet = jsSnippet;
     }
     const snippetName = snippet.getElementsByTagName("NAME")[0];
-    if (snippetName && jsSnippet) {
+    // Scheme code is often split differently from JavaScript, so a snippet
+    // without Scheme code still passes its requirements on.
+    if (snippetName && (jsRunSnippet || lang.key === "scm")) {
       const nameStr = snippetName.firstChild.nodeValue;
-      if (snippetStore[nameStr]) {
+      if (!jsRunSnippet && snippetStore[nameStr]) {
+        continue;
+      }
+      if (snippetStore[nameStr] && !snippetStore[nameStr].codeless) {
         repeatedNameWarning(nameStr);
         return;
       }
       const codeArr = [];
-      recursiveProcessPureText(jsRunSnippet.firstChild, codeArr);
+      if (jsRunSnippet) {
+        recursiveProcessPureText(jsRunSnippet.firstChild, codeArr);
+      }
       const codeStr = codeArr.join("").trim();
 
-      const requirements = snippet.getElementsByTagName("REQUIRES");
-      const requireNames = [];
-      for (let i = 0; requirements[i]; i++) {
-        requireNames.push(requirements[i].firstChild.nodeValue);
-      }
-      snippetStore[nameStr] = { codeStr, requireNames };
+      snippetStore[nameStr] = {
+        codeStr,
+        requireNames: requiredNames(snippet),
+        codeless: !jsRunSnippet
+      };
     }
   }
 };
@@ -136,68 +143,53 @@ export const processSnippetJson = (node, snippet) => {
       addToSnippet("body", codeStr, snippet);
     } else {
       addToSnippet("eval", true, snippet);
-      let reqStr = "";
-      let reqArr = [];
       const snippetName = node.getElementsByTagName("NAME")[0];
-      let nameStr;
-      if (snippetName) {
-        nameStr = snippetName.firstChild.nodeValue;
-        const reqSet = new Set();
+      const nameStr = snippetName
+        ? snippetName.firstChild.nodeValue
+        : undefined;
+      const reqSet = new Set();
+      if (nameStr) {
         recursiveGetRequires(nameStr, reqSet);
-        const examples = node.getElementsByTagName("EXAMPLE");
-        for (let i = 0; examples[i]; i++) {
-          const exampleString = examples[i].firstChild.nodeValue;
-          const exampleNode = snippetStore[exampleString];
-          if (exampleNode) {
-            const exampleRequires = exampleNode.requireNames;
-            for (let j = 0; exampleRequires[j]; j++) {
-              recursiveGetRequires(exampleRequires[j], reqSet);
-            }
-          }
-        }
-        for (const reqName of reqSet) {
-          const snippetEntry = snippetStore[reqName];
-          if (snippetEntry && reqName !== nameStr) {
-            if (snippetEntry.codeStr) {
-              reqArr.push("\n\n");
-              reqArr.push(snippetEntry.codeStr);
-              reqStr = reqArr.join("");
-            }
-          }
-        }
-        reqStr = reqArr.join("");
-      } else {
-        const requirements = node.getElementsByTagName("REQUIRES");
-        for (let i = 0; requirements[i]; i++) {
-          const required = requirements[i].firstChild.nodeValue;
-          if (snippetStore[required]) {
-            if (snippetStore[required].codeStr) {
-              reqArr.push("\n\n");
-              reqArr.push(snippetStore[required].codeStr);
-              reqStr = reqArr.join("");
-            }
+      }
+      for (const requirement of requiredNames(node)) {
+        // TODO(#1523): outside Scheme, a snippet without a name gets only its
+        // direct requirements, so some of those programs lack definitions.
+        if (lang.key === "scm") {
+          recursiveGetRequires(requirement, reqSet);
+        } else if (!nameStr) {
+          if (snippetStore[requirement]) {
+            reqSet.add(requirement);
           } else {
-            missingRequireWarning(required);
+            missingRequireWarning(requirement);
           }
         }
-        reqStr = reqArr.join("");
+      }
+      const examples = exampleNames(node);
+      for (const example of nameStr || lang.key === "scm" ? examples : []) {
+        // An example without code calls nothing, so it needs no definitions.
+        if (snippetStore[example] && !snippetStore[example].codeless) {
+          for (const requirement of snippetStore[example].requireNames) {
+            recursiveGetRequires(requirement, reqSet);
+          }
+        }
       }
 
-      const examples = node.getElementsByTagName("EXAMPLE");
-      const exampleArr = [];
-      for (let i = 0; examples[i]; i++) {
-        const example = examples[i].firstChild.nodeValue;
-        if (snippetStore[example]) {
-          if (snippetStore[example].codeStr) {
-            exampleArr.push("\n\n");
-            exampleArr.push(snippetStore[example].codeStr);
-            reqStr = reqArr.join("");
-          }
-        } else {
-          missingExampleWarning(example);
+      let reqStr = "";
+      for (const reqName of reqSet) {
+        const snippetEntry = snippetStore[reqName];
+        if (snippetEntry?.codeStr && reqName !== nameStr) {
+          reqStr += "\n\n" + snippetEntry.codeStr;
         }
       }
-      const exampleStr = exampleArr.join("");
+
+      let exampleStr = "";
+      for (const example of examples) {
+        if (!snippetStore[example]) {
+          missingExampleWarning(example);
+        } else if (snippetStore[example].codeStr) {
+          exampleStr += "\n\n" + snippetStore[example].codeStr;
+        }
+      }
 
       const current_chap = chapterIndex.substring(0, 1);
       const explicit_chap = node.getAttribute("CHAP");
@@ -209,7 +201,8 @@ export const processSnippetJson = (node, snippet) => {
       let ext = node.getAttribute("EXT");
       let importStatement = "";
 
-      if (ext === "RUNES") {
+      // The rune import is JavaScript syntax.
+      if (ext === "RUNES" && lang.key !== "scm") {
         importStatement =
           "\n\n" + processRuneModule(reqStr + " " + codeStr_run + exampleStr);
       }

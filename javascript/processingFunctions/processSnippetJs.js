@@ -14,8 +14,15 @@ const snippetStore = {};
 
 // The names a snippet requires. SCHEMEREQUIRES adds to REQUIRES where only the
 // Scheme code needs the other snippet.
-const requiredNames = node =>
+export const requiredNames = node =>
   ["REQUIRES", ...(lang.key === "scm" ? ["SCHEMEREQUIRES"] : [])].flatMap(tag =>
+    Array.from(node.getElementsByTagName(tag), e => e.firstChild.nodeValue)
+  );
+
+// The names of the examples of a snippet. SCHEMEEXAMPLE adds to EXAMPLE an
+// example that only the Scheme code has.
+export const exampleNames = node =>
+  ["EXAMPLE", ...(lang.key === "scm" ? ["SCHEMEEXAMPLE"] : [])].flatMap(tag =>
     Array.from(node.getElementsByTagName(tag), e => e.firstChild.nodeValue)
   );
 
@@ -109,10 +116,11 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
     for (const requirement of requiredNames(node)) {
       recursiveGetRequires(requirement, reqSet);
     }
-    const examples = node.getElementsByTagName("EXAMPLE");
-    for (let i = 0; examples[i]; i++) {
-      const exampleNode = snippetStore[examples[i].firstChild.nodeValue];
-      if (exampleNode) {
+    const examples = exampleNames(node);
+    for (const example of examples) {
+      const exampleNode = snippetStore[example];
+      // An example without code calls nothing, so it needs no definitions.
+      if (exampleNode && !exampleNode.codeless) {
         for (const requirement of exampleNode.requireNames) {
           recursiveGetRequires(requirement, reqSet);
         }
@@ -129,8 +137,7 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
     }
     let reqStr = reqArr.join("");
     const exampleArr = [];
-    for (let i = 0; examples[i]; i++) {
-      const example = examples[i].firstChild.nodeValue;
+    for (const example of examples) {
       if (snippetStore[example]) {
         exampleArr.push("\n\n");
         exampleArr.push(snippetStore[example].codeStr);
@@ -144,7 +151,8 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
 
     let ext = node.getAttribute("EXT");
 
-    if (ext === "RUNES") {
+    // The rune import is JavaScript syntax.
+    if (ext === "RUNES" && lang.key !== "scm") {
       writeTo.push(
         processRuneModule(reqStr + " " + codeStr_run + exampleStr) + "\n\n"
       );
