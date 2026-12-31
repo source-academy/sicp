@@ -309,9 +309,13 @@ const imageMarkdown = src =>
   src ? "\n\n![](" + imageBaseUrl + src + ")\n\n" : "";
 
 const processFigureMarkdown = (node, writeTo) => {
-  figureNum += 1;
+  // as in the PDF, only a captioned figure takes a number
+  const caption = node.getElementsByTagName("CAPTION")[0];
+  if (caption) figureNum += 1;
   const number = chapterNum + "." + figureNum;
   recordLabel(node, number);
+  // as in the PDF, the figure after a CONTINUED one keeps its number
+  if (caption && node.getAttribute("CONTINUED") === "yes") figureNum -= 1;
 
   // src can live directly on this FIGURE, on a nested caption-less
   // <FIGURE src="..."> (the Python edition's usual shape: an outer FIGURE
@@ -332,13 +336,12 @@ const processFigureMarkdown = (node, writeTo) => {
   }
 
   const captionArr = [];
-  const caption = node.getElementsByTagName("CAPTION")[0];
   if (caption) {
     recursiveProcessTextMarkdown(caption.firstChild, captionArr);
+    writeTo.push(
+      "\n\n**Figure " + number + ".** " + captionArr.join("").trim() + "\n\n"
+    );
   }
-  writeTo.push(
-    "\n\n**Figure " + number + ".** " + captionArr.join("").trim() + "\n\n"
-  );
   const snippet = getChildrenByTagName(node, "SNIPPET")[0];
   if (snippet) processSnippetMarkdown(snippet, writeTo);
   const table = getChildrenByTagName(node, "TABLE")[0];

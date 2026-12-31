@@ -63,6 +63,7 @@ export const processFigureJson = (node, obj) => {
   const displayName = referenceStore[referenceName]
     ? referenceStore[referenceName].displayName
     : "";
+  const anchor = referenceStore[referenceName]?.anchor ?? displayName;
 
   if (src) {
     const scale_fraction_number = parseFloat(scale_fraction);
@@ -72,12 +73,12 @@ export const processFigureJson = (node, obj) => {
       obj["scale"] = `${scale_percentage}%`;
     }
     obj["src"] = `${src}`;
-    obj["id"] = `#fig-${displayName}`;
+    obj["id"] = `#fig-${anchor}`;
   }
 
   const drawing = schemeDrawing(node);
   if (drawing) {
-    Object.assign(obj, drawing, { id: `#fig-${displayName}` });
+    Object.assign(obj, drawing, { id: `#fig-${anchor}` });
   }
 
   const snippet = node.getElementsByTagName("SNIPPET")[0];

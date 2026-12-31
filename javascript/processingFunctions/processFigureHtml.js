@@ -63,6 +63,7 @@ export const processFigureHtml = (node, writeTo) => {
   const displayName = referenceStore[referenceName]
     ? referenceStore[referenceName].displayName
     : "";
+  const anchor = referenceStore[referenceName]?.anchor ?? displayName;
 
   writeTo.push(`<FIGURE>`);
 
@@ -71,10 +72,10 @@ export const processFigureHtml = (node, writeTo) => {
       const scale_fraction_number = parseFloat(scale_fraction);
       const scale_percentage = scale_fraction_number * 100;
       writeTo.push(`
-      <img style="width: ${scale_percentage}%" id="fig_${displayName}" src="${toIndexFolder}${src}">`);
+      <img style="width: ${scale_percentage}%" id="fig_${anchor}" src="${toIndexFolder}${src}">`);
     } else {
       writeTo.push(`
-      <img id="fig_${displayName}" src="${toIndexFolder}${src}">`);
+      <img id="fig_${anchor}" src="${toIndexFolder}${src}">`);
     }
   }
 
