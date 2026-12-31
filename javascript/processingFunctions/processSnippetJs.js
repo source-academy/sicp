@@ -12,6 +12,13 @@ const lang = getEdition().language;
 
 const snippetStore = {};
 
+// The names a snippet requires. SCHEMEREQUIRES adds to REQUIRES where only the
+// Scheme code needs the other snippet.
+const requiredNames = node =>
+  ["REQUIRES", ...(lang.key === "scm" ? ["SCHEMEREQUIRES"] : [])].flatMap(tag =>
+    Array.from(node.getElementsByTagName(tag), e => e.firstChild.nodeValue)
+  );
+
 export const setupSnippetsJs = node => {
   const snippets = node.getElementsByTagName("SNIPPET");
   for (let i = 0; snippets[i]; i++) {
@@ -27,24 +34,31 @@ export const setupSnippetsJs = node => {
       }
     }
     const snippetName = snippet.getElementsByTagName("NAME")[0];
-    if (snippetName && jsRunSnippet) {
+    // Scheme code is often split differently from JavaScript, so a snippet
+    // without Scheme code still passes its requirements on.
+    if (snippetName && (jsRunSnippet || lang.key === "scm")) {
       const nameStr = snippetName.firstChild.nodeValue;
-      if (snippetStore[nameStr]) {
+      if (!jsRunSnippet && snippetStore[nameStr]) {
+        continue;
+      }
+      if (snippetStore[nameStr] && !snippetStore[nameStr].codeless) {
         repeatedNameWarning(nameStr);
         return;
       }
       const codeArr = [];
-      recursiveProcessPureText(jsRunSnippet.firstChild, codeArr);
+      if (jsRunSnippet) {
+        recursiveProcessPureText(jsRunSnippet.firstChild, codeArr);
+      }
 
       const codeStr = codeArr.join("").trim();
 
-      const requirements = snippet.getElementsByTagName("REQUIRES");
-      const requireNames = [];
-      for (let i = 0; requirements[i]; i++) {
-        requireNames.push(requirements[i].firstChild.nodeValue);
-      }
+      const requireNames = requiredNames(snippet);
 
-      snippetStore[nameStr] = { codeStr, requireNames };
+      snippetStore[nameStr] = {
+        codeStr,
+        requireNames,
+        codeless: !jsRunSnippet
+      };
     }
   }
 };
@@ -92,9 +106,8 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
     if (nameStr) {
       recursiveGetRequires(nameStr, reqSet);
     }
-    const requirements = node.getElementsByTagName("REQUIRES");
-    for (let i = 0; requirements[i]; i++) {
-      recursiveGetRequires(requirements[i].firstChild.nodeValue, reqSet);
+    for (const requirement of requiredNames(node)) {
+      recursiveGetRequires(requirement, reqSet);
     }
     const examples = node.getElementsByTagName("EXAMPLE");
     for (let i = 0; examples[i]; i++) {
