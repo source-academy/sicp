@@ -269,10 +269,15 @@ GREEK.split(" ").forEach((name, i, all) => {
 const formulaKey = (formula: string): string =>
   formula
     .normalize("NFKC")
+    // the space after a line of a display, such as \\[15pt]
+    .replace(/\\\\\[[^\]]*\]/g, "")
+    .replace(/\\sum\b/g, "Σ")
     .replace(/\\(begin|end)\{[a-z*]+\}(\{[lcr|]*\})?/g, "")
     .replace(
       /\\([a-zA-Z]+)/g,
-      (_, name) => greek.get(name) ?? (/^(log|sin|cos)$/.test(name) ? name : "")
+      (_, name) =>
+        greek.get(name) ??
+        (/^(log|ln|sin|cos|tan|arctan)$/.test(name) ? name : "")
     )
     .replace(/[^\p{L}\p{N}]/gu, "");
 
@@ -459,6 +464,8 @@ function comparePrograms(ref: Content, ours: Content): Finding[] {
 }
 
 function compareFormulas(ref: string[], ours: string[]): Finding[] {
+  // ordinals such as nth, and placeholders such as ⟨e⟩, are prose in our sources
+  ref = ref.filter(f => !/^\d*[nk]-?th$|^⟨[^⟨⟩]*⟩$/.test(f));
   const unmatched = (side: string, from: string[], to: string[]) => {
     const keys = new Set(to.map(formulaKey));
     return [...new Set(from)]
