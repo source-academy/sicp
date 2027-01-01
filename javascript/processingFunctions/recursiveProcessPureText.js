@@ -1,17 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
+import { DOMParser } from "xmldom";
 import replaceTagWithSymbol from "./replaceTagWithSymbol";
 import { getEdition } from "../editions.js";
-
-// The code blocks of the named snippets, for CHUNK to refer to
-const chunks = new Map();
-
-export const registerChunks = node => {
-  const blockTag = getEdition().language.blockTag;
-  for (const snippet of Array.from(node.getElementsByTagName("SNIPPET"))) {
-    const name = snippet.getElementsByTagName("NAME")[0];
-    const block = snippet.getElementsByTagName(blockTag)[0];
-    if (name && block) chunks.set(name.firstChild.nodeValue, block);
-  }
-};
 
 const recursiveProcessPureTextDefault = { removeNewline: false, type: false };
 
@@ -64,10 +55,30 @@ const recursiveProcessPureText = (
   return recursiveProcessPureText(node.nextSibling, writeTo, options);
 };
 
+const chunks = new Map();
+
+// Read from the sources, because the files of the book are processed in no
+// fixed order: the snippet may not have been seen yet.
 const chunkCode = name => {
-  const block = chunks.get(name);
-  if (!block) throw new Error(`CHUNK refers to no snippet: ${name}`);
-  return block;
+  if (!chunks.has(name)) chunks.set(name, findCodeBlock(name));
+  return chunks.get(name);
+};
+
+const findCodeBlock = name => {
+  const { inputDirName, language } = getEdition();
+  const root = path.join(import.meta.dirname, "../..", inputDirName);
+  for (const file of fs.readdirSync(root, { recursive: true }).sort()) {
+    if (!file.endsWith(".xml")) continue;
+    const source = fs.readFileSync(path.join(root, file), "utf-8");
+    if (!source.includes(`<NAME>${name}</NAME>`)) continue;
+    const doc = new DOMParser().parseFromString(source);
+    for (const snippet of Array.from(doc.getElementsByTagName("SNIPPET"))) {
+      const snippetName = snippet.getElementsByTagName("NAME")[0];
+      const block = snippet.getElementsByTagName(language.blockTag)[0];
+      if (snippetName?.firstChild.nodeValue === name && block) return block;
+    }
+  }
+  throw new Error(`CHUNK refers to no snippet: ${name}`);
 };
 
 const textOf = (node, options) => {

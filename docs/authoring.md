@@ -58,8 +58,6 @@ In a `_RUN` or `_TEST` tag, `CHUNK` stands for the printed code of the snippet i
 <SCHEME_RUN><CHUNK REF="half"><WITH PART="divisor">(/ x 2.0)</WITH></CHUNK></SCHEME_RUN>
 ```
 
-The snippet named by a `CHUNK` or `WITH` must come earlier in the book, or be in the same file.
-
 ## Text
 
 | Tag | Meaning |

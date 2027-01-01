@@ -6,9 +6,7 @@ import {
   repeatedNameWarning
 } from "./warnings.js";
 import { chapterIndex } from "../parseXmlHtml";
-import recursiveProcessPureText, {
-  registerChunks
-} from "./recursiveProcessPureText";
+import recursiveProcessPureText from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
 
@@ -18,7 +16,6 @@ const lang = getEdition().language;
 const snippetStore = {};
 
 export const setupSnippetsHtml = node => {
-  registerChunks(node);
   const snippets = node.getElementsByTagName("SNIPPET");
   for (let i = 0; snippets[i]; i++) {
     const snippet = snippets[i];

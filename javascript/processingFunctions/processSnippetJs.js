@@ -3,9 +3,7 @@ import {
   missingExampleWarning,
   repeatedNameWarning
 } from "./warnings.js";
-import recursiveProcessPureText, {
-  registerChunks
-} from "./recursiveProcessPureText";
+import recursiveProcessPureText from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
 
 // Language-specific details of the edition (JAVASCRIPT* tags, "//" by default).
@@ -56,7 +54,6 @@ export const runInEvaluator = (node, program, store, collectRequires) => {
 };
 
 export const setupSnippetsJs = node => {
-  registerChunks(node);
   const snippets = node.getElementsByTagName("SNIPPET");
   for (let i = 0; snippets[i]; i++) {
     const snippet = snippets[i];
