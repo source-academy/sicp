@@ -9,6 +9,7 @@ import { chapterIndex } from "../parseXmlHtml";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
+import { importsFirst } from "./processSnippetJs.js";
 
 // Language-specific details of the edition (JAVASCRIPT* tags, "//", "SICP JS").
 const lang = getEdition().language;
@@ -184,10 +185,7 @@ export const processSnippetHtml = (node, writeTo, split) => {
           lang.displayName +
           " " +
           chapterIndex +
-          reqStr +
-          "\n\n" +
-          codeStr_run +
-          exampleStr
+          importsFirst(reqStr + "\n\n" + codeStr_run + exampleStr)
       );
 
       const makeHash = program => makePlaygroundHash(lang.key, chap, program);
