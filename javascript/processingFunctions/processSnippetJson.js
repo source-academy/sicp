@@ -11,7 +11,8 @@ import { getEdition } from "../editions.js";
 import {
   requiredNames,
   exampleNames,
-  runInEvaluator
+  runInEvaluator,
+  evaluatorRequires
 } from "./processSnippetJs.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
 
@@ -178,8 +179,10 @@ export const processSnippetJson = (node, snippet) => {
         }
       }
 
+      const provided = evaluatorRequires(node, recursiveGetRequires);
       let reqStr = "";
       for (const reqName of reqSet) {
+        if (provided.has(reqName)) continue;
         const snippetEntry = snippetStore[reqName];
         if (snippetEntry?.codeStr && reqName !== nameStr) {
           reqStr += "\n\n" + snippetEntry.codeStr;

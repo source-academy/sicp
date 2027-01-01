@@ -29,11 +29,19 @@ export const exampleNames = node =>
 // Some Scheme programs are written for one of the book's own evaluators. The
 // snippet that SCHEMEEVALUATOR names defines run-program, which is given the
 // program as data.
-export const runInEvaluator = (node, program, store, collectRequires) => {
+// What the evaluator defines is left out of the program that is given to it.
+export const evaluatorRequires = (node, collectRequires) => {
   const evaluator = node.getElementsByTagName("SCHEMEEVALUATOR")[0];
-  if (lang.key !== "scm" || !evaluator) return program;
   const names = new Set();
-  collectRequires(evaluator.firstChild.nodeValue, names);
+  if (lang.key === "scm" && evaluator) {
+    collectRequires(evaluator.firstChild.nodeValue, names);
+  }
+  return names;
+};
+
+export const runInEvaluator = (node, program, store, collectRequires) => {
+  const names = evaluatorRequires(node, collectRequires);
+  if (names.size === 0) return program;
   const evaluatorStr = Array.from(names, name => store[name]?.codeStr)
     .filter(Boolean)
     .join("\n\n");
@@ -141,8 +149,10 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
       }
     }
 
+    const provided = evaluatorRequires(node, recursiveGetRequires);
     const reqArr = [];
     for (const reqName of reqSet) {
+      if (provided.has(reqName)) continue;
       const snippetEntry = snippetStore[reqName];
       if (snippetEntry && reqName !== nameStr) {
         reqArr.push(snippetEntry.codeStr);
