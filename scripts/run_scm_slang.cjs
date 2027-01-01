@@ -6,8 +6,14 @@ const Path = require("path");
 const [runner, file, chapter] = process.argv.slice(2);
 const { runInContext } = require(Path.resolve(runner));
 
-runInContext(readFileSync(file, "utf-8"), undefined, {
-  chapter: Number(chapter)
+// A program that brings MIT's own parallel-execute runs here in the concurrent
+// evaluator, which has one built in.
+const MIT_ONLY = /^; BEGIN MIT Scheme only[^]*?^; END MIT Scheme only/m;
+const source = readFileSync(file, "utf-8");
+
+runInContext(source.replace(MIT_ONLY, ""), undefined, {
+  chapter: Number(chapter),
+  concurrent: MIT_ONLY.test(source)
 }).then(
   ({ value, representation }) => {
     process.stdout.write(
