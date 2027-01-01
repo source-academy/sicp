@@ -58,16 +58,18 @@ export const setupSnippetsJson = node => {
   }
 };
 
-const recursiveGetRequires = (name, seen) => {
+// Snippets may require each other, so the names on the way down are skipped.
+const recursiveGetRequires = (name, seen, visiting = new Set()) => {
   // console.log("in recursiveGetRequires: " + name);
-  if (seen.has(name)) return;
+  if (seen.has(name) || visiting.has(name)) return;
   const snippetEntry = snippetStore[name];
   if (!snippetEntry) {
     missingRequireWarning(name);
     return;
   }
+  visiting.add(name);
   for (const requirement of snippetEntry.requireNames) {
-    recursiveGetRequires(requirement, seen);
+    recursiveGetRequires(requirement, seen, visiting);
   }
   seen.add(name);
 };
