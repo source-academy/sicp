@@ -91,11 +91,11 @@ const NEEDS_OTHER_EVALUATOR =
 // The same for the SICPy programs that are written for those languages.
 const PY_NEEDS_OTHER_EVALUATOR = /[\\/]\d+_prime_sum_pair_non_det\.py$/;
 
-// The sections of the Scheme edition whose programs need another evaluator: 3.4.2, 4.3, and
-// 4.4.1 to 4.4.3, where the programs are written in the query language. Those of 4.2.1 run in
-// the lazy evaluator of the book.
+// The sections of the Scheme edition whose programs need another evaluator: 3.4.2, and
+// 4.4.1 to 4.4.3, where the programs are written in the query language. Those of 4.2.1 and 4.3
+// run in the lazy and the amb evaluator of the book.
 const SCM_NEEDS_OTHER_EVALUATOR =
-  /chapter3[\\/]section4[\\/]subsection2[\\/]|chapter4[\\/]section3[\\/]|chapter4[\\/]section4[\\/]subsection[123][\\/]/;
+  /chapter3[\\/]section4[\\/]subsection2[\\/]|chapter4[\\/]section4[\\/]subsection[123][\\/]/;
 
 // The generator writes the expected output as a trailing comment, using the
 // edition's line-comment marker: "// expected: ..." (JS), "# expected: ..."
