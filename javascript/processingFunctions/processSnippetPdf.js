@@ -51,15 +51,17 @@ export const setupSnippetsPdf = node => {
 
 let once = false;
 
-const recursiveGetRequires = (name, seen) => {
-  if (seen.has(name)) return;
+// Snippets may require each other, so the names on the way down are skipped.
+const recursiveGetRequires = (name, seen, visiting = new Set()) => {
+  if (seen.has(name) || visiting.has(name)) return;
   const snippetEntry = snippetStore[name];
   if (!snippetEntry) {
     missingRequireWarning(name);
     return;
   }
+  visiting.add(name);
   for (const requirement of snippetEntry.requireNames) {
-    recursiveGetRequires(requirement, seen);
+    recursiveGetRequires(requirement, seen, visiting);
   }
   seen.add(name);
 };

@@ -322,6 +322,65 @@
       </JAVASCRIPT>
     </SPLITINLINE>
     <SNIPPET HIDE="yes">
+      <NAME>amb_run_program</NAME>
+      <REQUIRES>ambeval</REQUIRES>
+      <REQUIRES>analyze_amb</REQUIRES>
+      <REQUIRES>declare_names</REQUIRES>
+      <REQUIRES>functions_4_1_2</REQUIRES>
+      <REQUIRES>functions_4_1_3</REQUIRES>
+      <REQUIRES>functions_4_1_4</REQUIRES>
+      <JAVASCRIPT>
+// Evaluates a program in the amb evaluator of the book and returns its value.
+// The statement "retry;" asks for the next value of what precedes it.
+function run_program(program_text) {
+    const env = setup_environment();
+    const no_more_values = () => "there are no more values";
+    let retry = no_more_values;
+    function success(value, next_alternative) {
+        retry = next_alternative;
+        return value;
+    }
+    function is_retry(statement) {
+        return is_tagged_list(statement, "name") &&
+               symbol_of_name(statement) === "retry";
+    }
+    function problem(statements) {
+        return is_null(statements) || is_retry(head(statements))
+               ? null
+               : pair(head(statements), problem(tail(statements)));
+    }
+    function after(statements, count) {
+        return count === 0 ? statements : after(tail(statements), count - 1);
+    }
+    function run(statements, value) {
+        if (is_null(statements)) {
+            return value;
+        } else if (is_retry(head(statements))) {
+            return run(tail(statements), retry());
+        } else {
+            // A program is one problem, so a later requirement can make
+            // an earlier amb choose again
+            const statements_of_problem = problem(statements);
+            const component = make_sequence(statements_of_problem);
+            declare_names(scan_out_declarations(component), env);
+            return run(after(statements, length(statements_of_problem)),
+                       ambeval(component, env, success, no_more_values));
+        }
+    }
+    const program = parse(program_text);
+    return run(is_sequence(program)
+               ? sequence_statements(program)
+               : list(program),
+               undefined);
+}
+
+function make_sequence(statements) {
+    return list("sequence", statements);
+}
+      </JAVASCRIPT>
+    </SNIPPET>
+
+    <SNIPPET HIDE="yes">
       <NAME>amb_run_program_scheme</NAME>
       <SCHEMEREQUIRES>functions_4_1_2</SCHEMEREQUIRES>
       <SCHEMEREQUIRES>functions_4_1_3</SCHEMEREQUIRES>
@@ -963,10 +1022,13 @@ function analyze_sequence(stmts) {
     }
     const funs = map(analyze, stmts);
     return is_null(funs) 
-           ? env => undefined
+           ? <PART NAME="empty_sequence">env => undefined</PART>
            : loop(head(funs), tail(funs));
 }
 	  </JAVASCRIPT>
+	  <JAVASCRIPT_RUN>
+<CHUNK REF="analyze_sequence_amb"><WITH PART="empty_sequence">(env, succeed, fail) =&gt; succeed(undefined, fail)</WITH></CHUNK>
+	  </JAVASCRIPT_RUN>
 	</SNIPPET>
       </JAVASCRIPT>
     </SPLIT>

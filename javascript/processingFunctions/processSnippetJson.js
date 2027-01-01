@@ -11,6 +11,7 @@ import {
   snippetChapter
 } from "./processSnippetJs.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
+import { insertSemicolons, topLevelNames } from "./sourcePrograms.js";
 import mitOnly from "../mitOnly.cjs";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
@@ -92,7 +93,7 @@ export const recursivelyProcessTextSnippetJson = (node, writeTo) => {
     writeTo.push("$\\langle{}$");
     recursivelyProcessTextSnippetJson(node.firstChild, writeTo);
     writeTo.push("$\\rangle$");
-  } else if (name === lang.inlineTag) {
+  } else if (name === lang.inlineTag || name === "PART") {
     recursivelyProcessTextSnippetJson(node.firstChild, writeTo);
   } else if (name === "#comment" || name === "ALLOW_BREAK") {
     return;
@@ -158,20 +159,10 @@ export const processSnippetJson = (node, snippet) => {
         recursiveGetRequires(nameStr, reqSet);
       }
       for (const requirement of requiredNames(node)) {
-        // TODO(#1523): outside Scheme, a snippet without a name gets only its
-        // direct requirements, so some of those programs lack definitions.
-        if (lang.key === "scm") {
-          recursiveGetRequires(requirement, reqSet);
-        } else if (!nameStr) {
-          if (snippetStore[requirement]) {
-            reqSet.add(requirement);
-          } else {
-            missingRequireWarning(requirement);
-          }
-        }
+        recursiveGetRequires(requirement, reqSet);
       }
       const examples = exampleNames(node);
-      for (const example of nameStr || lang.key === "scm" ? examples : []) {
+      for (const example of examples) {
         // An example without code calls nothing, so it needs no definitions.
         if (snippetStore[example] && !snippetStore[example].codeless) {
           for (const requirement of snippetStore[example].requireNames) {
@@ -183,14 +174,42 @@ export const processSnippetJson = (node, snippet) => {
       const provided = evaluatorRequires(node, recursiveGetRequires);
       // Section 3.4 of the Scheme edition opens in the language with threads
       const concurrent = lang.key === "scm" && /^3\.4(\.|$)/.test(chapterIndex);
+      // A snippet may show a new version of functions that it requires
+      const own = lang.key === "js" ? topLevelNames(codeStr_run) : [];
+      const replacedBySnippet = code => {
+        const names = own.length > 0 ? topLevelNames(code) : [];
+        return names.length > 0 && names.every(name => own.includes(name));
+      };
+
       let reqStr = "";
+      // The requirements that have to follow the snippet
+      let reqStrAfter = "";
+      let passedSnippet = false;
       for (const reqName of reqSet) {
+        if (reqName === nameStr) {
+          passedSnippet = true;
+          continue;
+        }
         if (provided.has(reqName)) continue;
         const snippetEntry = snippetStore[reqName];
         const code = concurrent
           ? snippetEntry?.codeStr?.replace(mitOnly.MIT_ONLY, "").trim()
           : snippetEntry?.codeStr;
-        if (code && reqName !== nameStr) {
+        if (!code || replacedBySnippet(code)) continue;
+        // Source does not hoist functions: a call at the top level that reaches
+        // one of the snippet's functions has to come after its declaration. The
+        // query system of section 4.4 reaches them indirectly.
+        const usesSnippet =
+          passedSnippet &&
+          own.length > 0 &&
+          /^\w+\(/m.test(code) &&
+          (/^4\.4(\.|$)/.test(chapterIndex) ||
+            own.some(name =>
+              new RegExp(`^\\w+\\(.*\\b${name}\\b`, "m").test(code)
+            ));
+        if (reqStrAfter || usesSnippet) {
+          reqStrAfter += "\n\n" + code;
+        } else {
           reqStr += "\n\n" + code;
         }
       }
@@ -215,13 +234,16 @@ export const processSnippetJson = (node, snippet) => {
         : implicit_chap === "5"
           ? "4"
           : implicit_chap;
-      const unwrapped = reqStr + "\n\n" + codeStr_run + exampleStr;
-      const program = runInEvaluator(
+      const unwrapped =
+        reqStr + "\n\n" + codeStr_run + reqStrAfter + exampleStr;
+      const evaluated = runInEvaluator(
         node,
         unwrapped,
         snippetStore,
         recursiveGetRequires
       );
+      const program =
+        lang.key === "js" ? insertSemicolons(evaluated) : evaluated;
       const compressed = lzString.compressToEncodedURIComponent(
         lang.commentPrefix +
           " " +
@@ -236,7 +258,7 @@ export const processSnippetJson = (node, snippet) => {
       // handleHash), by the names of the language directory.
       const makeHash = program => makePlaygroundHash(lang.key, chap, program);
 
-      if (program !== unwrapped) {
+      if (evaluated !== unwrapped) {
         // The evaluator and the opening of its call precede the code too.
         const before = program.slice(0, program.lastIndexOf(codeStr_run));
         addToSnippet("prependLength", before.split("\n").length - 2, snippet);
@@ -247,6 +269,7 @@ export const processSnippetJson = (node, snippet) => {
       }
 
       addToSnippet("program", makeHash(compressed), snippet);
+      addToSnippet("src", nameStr ?? "?", snippet);
 
       const chunks = (codeStr + "\n").match(
         /^((?:.*?[\r\n]+){1,6})((?:.|\n|\r)*)$/
