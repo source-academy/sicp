@@ -1,5 +1,5 @@
-// A code block shows maths as typed, so the little that the book's templates
-// use inside code is written out in plain characters.
+// Code blocks and the search index show maths as plain text, so the little that
+// the book uses in them is written out in plain characters.
 const symbols: Record<string, string> = {
   ldots: "…",
   cdots: "⋯",
@@ -7,7 +7,13 @@ const symbols: Record<string, string> = {
   langle: "⟨",
   rangle: "⟩",
   ll: "≪",
-  gg: "≫"
+  gg: "≫",
+  ln: "ln",
+  mapsto: "↦",
+  lambda: "λ",
+  pi: "π",
+  theta: "θ",
+  Sigma: "Σ"
 };
 
 const subscripts: Record<string, string> = {
@@ -25,7 +31,7 @@ const math = (tex: string) =>
       i % 2 === 1
         ? part.slice("\\texttt{".length, -1).replace(/\\char`/g, "")
         : part
-            .replace(/\\([a-z]+)\b/g, (all, name) => symbols[name] ?? all)
+            .replace(/\\([a-zA-Z]+)\b/g, (all, name) => symbols[name] ?? all)
             .replace(/\\(?:textit|textrm|mathit)\{([^{}]*)\}/g, "$1")
             .replace(
               /_(?:\{(\w+)\}|(\w))/g,

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { insert, TrieNode } from "./search/TrieNode.js";
 import { getEdition } from "./editions.js";
+import { latexToText } from "./latexToText.js";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
 const lang = getEdition().language;
@@ -176,10 +177,23 @@ const indexParsers = {
     }
   },
 
-  // TODO(#1441): the raw LaTeX goes into the search text
   LATEXINLINE: (node, json) => {
-    json["text"] += `LATEX: ${node.firstChild.nodeValue}`;
+    json["text"] += node.firstChild.nodeValue;
   }
+};
+
+// Entries are written for LaTeX, but suggestions show them as they are and match
+// what is typed against them, so they must be plain text.
+const plainText = (entry: string) => {
+  let text = latexToText(entry)
+    // in {\tt ...}, a " quotes a character that the index would interpret
+    .replace(/\{\\tt\s+([^{}]*)\}/g, (_, code) => code.replace(/"(.)/g, "$1"));
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/\\text(?:bf|tt|it)\{([^{}]*)\}/g, "$1");
+  } while (text !== previous);
+  return text.replace(/\\([#%&_{}])/g, "$1");
 };
 
 const maintainOpenClose = (json, writeTo) => {
@@ -200,6 +214,8 @@ const maintainOpenClose = (json, writeTo) => {
 
 export const parseAndInsertToIndexTrie = (node, json) => {
   parseIndexSearchEntryTo(node, json);
+  json.text = plainText(json.text);
+  if (json.SUBINDEX) json.SUBINDEX.text = plainText(json.SUBINDEX.text);
   const frontEndDisplayable = {
     text: "",
     order: "",
