@@ -8,7 +8,9 @@ import {
   repeatedNameWarning
 } from "./warnings.js";
 import { recursiveProcessTextLatex, processTextLatex } from "../parseXmlLatex";
-import recursiveProcessPureText from "./recursiveProcessPureText";
+import recursiveProcessPureText, {
+  registerChunks
+} from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
 import mitOnly from "../mitOnly.cjs";
@@ -19,6 +21,7 @@ const lang = getEdition().language;
 const snippetStore = {};
 
 export const setupSnippetsPdf = node => {
+  registerChunks(node);
   const snippets = node.getElementsByTagName("SNIPPET");
   for (let i = 0; snippets[i]; i++) {
     const snippet = snippets[i];

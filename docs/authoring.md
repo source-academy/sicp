@@ -33,7 +33,7 @@ In the rest of this page, `JAVASCRIPT` stands for `PYTHON` too: the tags `JAVASC
 | Tag | Meaning |
 | --- | --- |
 | `NAME` | the name by which other snippets refer to this one |
-| `REQUIRES` | a snippet that the runnable program includes first, with its own requirements. A snippet with `REQUIRES` needs a `NAME`, and requirements must not form a cycle |
+| `REQUIRES` | a snippet that the runnable program includes first, with its own requirements. A snippet with `REQUIRES` needs a `NAME`, and two snippets may require each other |
 | `SCHEMEREQUIRES` | like `REQUIRES`, for a requirement of the Scheme code only |
 | `SCHEMEEXPECTED` | the expected value of the Scheme program, where it differs from `EXPECTED` or only Scheme has one |
 | `SCHEMEEXAMPLE` | like `EXAMPLE`, for an example that only the Scheme code has |
@@ -45,6 +45,20 @@ In the rest of this page, `JAVASCRIPT` stands for `PYTHON` too: the tags `JAVASC
 | `JAVASCRIPT_TEST` | replaces both when the program is tested |
 | `JAVASCRIPT_PROMPT`, `JAVASCRIPT_OUTPUT` | shown in italics before and after the program |
 | `SCHEME`, `SCHEMEPROMPT`, `SCHEMEOUTPUT` | the original, for the comparison edition |
+
+A program that differs from the printed code in one place does not need a copy of it. `PART` names that place in the printed code, and is not visible to the reader:
+
+```xml
+<SCHEME>(define (half x) <PART NAME="divisor">(/ x 2)</PART>)</SCHEME>
+```
+
+In a `_RUN` or `_TEST` tag, `CHUNK` stands for the printed code of the snippet it names. Each `WITH` inside it replaces a `PART`, by its own text or by the printed code of the snippet named by its `REF`:
+
+```xml
+<SCHEME_RUN><CHUNK REF="half"><WITH PART="divisor">(/ x 2.0)</WITH></CHUNK></SCHEME_RUN>
+```
+
+The snippet named by a `CHUNK` or `WITH` must come earlier in the book, or be in the same file.
 
 ## Text
 

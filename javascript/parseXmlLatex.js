@@ -565,6 +565,11 @@ const processTextFunctionsDefaultLatex = {
     writeTo.push("\\label{" + node.getAttribute("NAME") + "}%\n");
   },
 
+  // Marks code that a CHUNK can replace; see recursiveProcessPureText
+  PART: (node, writeTo) => {
+    recursiveProcessTextLatex(node.firstChild, writeTo);
+  },
+
   LINK: (node, writeTo) => {
     writeTo.push("\\href{" + node.getAttribute("address") + "}{");
     recursiveProcessTextLatex(node.firstChild, writeTo);
