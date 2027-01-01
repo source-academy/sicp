@@ -63,7 +63,7 @@ yarn test:py:cpython -- programs_py/chapter1/section1
 
 * Sections 3.4.2, 4.2.1 and 4.3 of SICP JS are skipped: they need a concurrent, lazy or non-deterministic evaluator, which none of the above is.
 * Node has no proper tail calls, so some programs overflow the stack under `yarn test:native`.
-* To run the Scheme programs on `scm-slang` instead of MIT/GNU Scheme, run `yarn build` in a checkout of it and set `SCM_SLANG` to its `dist/scheme-runner.cjs`.
+* To run the Scheme programs on `scm-slang` instead of MIT/GNU Scheme, run `yarn build` in a checkout of it and set `SCM_SLANG` to its `dist/scheme-runner.cjs`. The parallel programs of section 3.4 then use its concurrent evaluator instead of MIT's threads.
 * To test a local build of `py-slang`, set `PY_SLANG` to its `dist/index.cjs`.
 * CPython needs the [`sourceacademy-sicp`](https://pypi.org/project/sourceacademy-sicp/) package (`pip install sourceacademy-sicp`), or a `py-slang` checkout next to this one.
 
