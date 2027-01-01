@@ -35,6 +35,7 @@ In the rest of this page, `JAVASCRIPT` stands for `PYTHON` too: the tags `JAVASC
 | `SCHEMEREQUIRES` | like `REQUIRES`, for a requirement of the Scheme code only |
 | `SCHEMEEXPECTED` | the expected value of the Scheme program, where it differs from `EXPECTED` or only Scheme has one |
 | `SCHEMEEXAMPLE` | like `EXAMPLE`, for an example that only the Scheme code has |
+| `SCHEMEEVALUATOR` | the snippet defining `run-program`, for a Scheme program that runs in one of the book's evaluators |
 | `EXAMPLE` | a snippet that the runnable program appends |
 | `EXPECTED` | the value of the program, checked by the tests |
 | `JAVASCRIPT` | the program as shown |
