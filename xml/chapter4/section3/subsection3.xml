@@ -321,6 +321,79 @@
 	the <JAVASCRIPTINLINE>amb</JAVASCRIPTINLINE> syntactic form:
       </JAVASCRIPT>
     </SPLITINLINE>
+    <SNIPPET HIDE="yes">
+      <NAME>amb_run_program_scheme</NAME>
+      <SCHEMEREQUIRES>functions_4_1_2</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>functions_4_1_3</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>functions_4_1_4</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>ambeval</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>analyze_amb_amb</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>analyze_sequence_amb_scheme</SCHEMEREQUIRES>
+      <SCHEME>
+(define analyze-of-the-book analyze)
+
+; The derived forms that the programs use, and amb
+(define (analyze exp)
+  (cond ((amb? exp) (analyze-amb exp))
+        ((tagged-list? exp 'let)
+         (analyze (cons (cons 'lambda
+                              (cons (map car (cadr exp)) (cddr exp)))
+                        (map cadr (cadr exp)))))
+        ((tagged-list? exp 'and) (analyze (and-&gt;if (cdr exp))))
+        ((tagged-list? exp 'or) (analyze (or-&gt;if (cdr exp))))
+        (else (analyze-of-the-book exp))))
+
+(define (and-&gt;if exps)
+  (cond ((null? exps) 'true)
+        ((null? (cdr exps)) (car exps))
+        (else (list 'if (car exps) (and-&gt;if (cdr exps)) 'false))))
+
+(define (or-&gt;if exps)
+  (if (null? exps)
+      'false
+      (list 'if (car exps) 'true (or-&gt;if (cdr exps)))))
+
+; Evaluates the forms of a program one after the other in the amb evaluator,
+; and returns the value of the last one. The form try-again asks for the next
+; value of the problem before it.
+(define (run-program forms)
+  (define env (setup-environment))
+  (define return false)
+  (define (no-more-values) (return 'no-more-values))
+  (define retry no-more-values)
+  (define (success value fail)
+    (set! retry fail)
+    (return value))
+  (define (next start)
+    (call-with-current-continuation
+     (lambda (k)
+       (set! return k)
+       (start))))
+  ; A program is one problem, so a later requirement can make an earlier amb
+  ; choose again; try-again separates what is typed after it.
+  (define (first-problem forms)
+    (if (or (null? forms) (eq? (car forms) 'try-again))
+        '()
+        (cons (car forms) (first-problem (cdr forms)))))
+  (define (run forms value)
+    (cond ((null? forms) value)
+          ((eq? (car forms) 'try-again)
+           (run (cdr forms) (next retry)))
+          (else
+           (let ((problem (first-problem forms)))
+             (run (list-tail forms (length problem))
+                  (next (lambda ()
+                          (ambeval (cons 'begin problem)
+                                   env
+                                   success
+                                   no-more-values))))))))
+  (for-each (lambda (name object)
+              (define-variable! name (list 'primitive object) env))
+            '(memq member append abs even? integer? sqrt length cadr)
+            (list memq member append abs even? integer? sqrt length cadr))
+  (run forms 'ok))
+      </SCHEME>
+    </SNIPPET>
     <SNIPPET>
       <INDEX><DECLARATION>is_amb</DECLARATION></INDEX>
       <NAME>is_amb_amb</NAME>
@@ -852,6 +925,7 @@ function analyze_conditional(component) {
 	<SCHEMEINLINE>a</SCHEMEINLINE> with a success continuation that calls
 	<SCHEMEINLINE>b</SCHEMEINLINE>.
 	<SNIPPET>
+      <NAME>analyze_sequence_amb_scheme</NAME>
 	  <SCHEME>
 	    (define (analyze-sequence exps)
 	    (define (sequentially a b)
