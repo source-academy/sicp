@@ -145,7 +145,10 @@ export const processSnippetJson = (node, snippet) => {
     }
     const codeStr_run = codeArr_run.join("").trim();
 
-    if (node.getAttribute("EVAL") === "no") {
+    if (
+      node.getAttribute("EVAL") === "no" ||
+      jsSnippet.getAttribute("EVAL") === "no"
+    ) {
       addToSnippet("body", codeStr, snippet);
     } else {
       addToSnippet("eval", true, snippet);
