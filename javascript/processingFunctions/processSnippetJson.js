@@ -11,7 +11,8 @@ import {
   requiredNames,
   exampleNames,
   runInEvaluator,
-  evaluatorRequires
+  evaluatorRequires,
+  snippetChapter
 } from "./processSnippetJs.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
 
@@ -198,7 +199,7 @@ export const processSnippetJson = (node, snippet) => {
       }
 
       const current_chap = chapterIndex.substring(0, 1);
-      const explicit_chap = node.getAttribute("CHAP");
+      const explicit_chap = snippetChapter(node);
       const implicit_chap = explicit_chap ? explicit_chap : current_chap;
       // Neither Source (JavaScript) nor Python has a chapter 5 sublanguage
       // (register machines uses the "full" chapter 4 language in both), so
