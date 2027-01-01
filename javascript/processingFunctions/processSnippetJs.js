@@ -1,8 +1,4 @@
-import {
-  missingRequireWarning,
-  missingExampleWarning,
-  repeatedNameWarning
-} from "./warnings.js";
+import { missingRequireWarning, missingExampleWarning } from "./warnings.js";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
 
@@ -76,8 +72,7 @@ export const setupSnippetsJs = node => {
         continue;
       }
       if (snippetStore[nameStr] && !snippetStore[nameStr].codeless) {
-        repeatedNameWarning(nameStr);
-        return;
+        throw new Error(`Repeated SNIPPET name: ${nameStr}`);
       }
       const codeArr = [];
       if (jsRunSnippet) {

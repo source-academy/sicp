@@ -28,10 +28,6 @@ export const missingExampleWarning = name => {
   console.log("WARNING, EXAMPLE not found: " + name + "\n");
 };
 
-export const repeatedNameWarning = name => {
-  console.log("WARNING, Repeated SNIPPET name: " + name + "\n");
-};
-
 export const repeatedRefNameWarning = name => {
   console.log("WARNING, Repeated REF name: " + name + "\n");
 };

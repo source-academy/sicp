@@ -1,9 +1,5 @@
 import lzString from "lz-string";
-import {
-  missingRequireWarning,
-  missingExampleWarning,
-  repeatedNameWarning
-} from "./warnings.js";
+import { missingRequireWarning, missingExampleWarning } from "./warnings.js";
 import { chapterIndex } from "../parseXmlJson";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
@@ -40,8 +36,7 @@ export const setupSnippetsJson = node => {
         continue;
       }
       if (snippetStore[nameStr] && !snippetStore[nameStr].codeless) {
-        repeatedNameWarning(nameStr);
-        return;
+        throw new Error(`Repeated SNIPPET name: ${nameStr}`);
       }
       const codeArr = [];
       if (jsRunSnippet) {
