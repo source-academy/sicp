@@ -801,19 +801,65 @@ already-moved
     </SPLITINLINE>
     We will then be ready to perform another garbage
     collection the next time memory runs out.
+    <SNIPPET HIDE="yes">
+      <NAME>testing_5_3_2_begin_scheme</NAME>
+      <SCHEME>
+(define gc-machine
+  (make-machine
+   '(the-cars the-cdrs new-cars new-cdrs root free scan old new
+     relocate-continue oldcr temp)
+   (list (list '+ +)
+         (list '= =)
+         (list 'vector-ref vector-ref)
+         (list 'vector-set! vector-set!)
+         (list 'pointer-to-pair? number?)
+         (list 'broken-heart?
+               (lambda (x) (eq? x 'broken-heart))))
+   '(
+      </SCHEME>
+    </SNIPPET>
+    <SNIPPET HIDE="yes">
+      <NAME>testing_5_3_2_example_scheme</NAME>
+      <SCHEME>
+     )))
+
+;; the list (a b c), starting at index 1, among two garbage pairs
+(set-register-contents! gc-machine 'the-cars (vector 'x 'a 'y 'b 'c))
+(set-register-contents! gc-machine 'the-cdrs (vector 0 3 2 4 '()))
+(set-register-contents! gc-machine 'new-cars (make-vector 5 '()))
+(set-register-contents! gc-machine 'new-cdrs (make-vector 5 '()))
+(set-register-contents! gc-machine 'root 1)
+(start gc-machine)
+
+;; the number of pairs in use, followed by the elements of the list
+(cons (get-register-contents gc-machine 'free)
+      (let loop ((p (get-register-contents gc-machine 'root)))
+        (if (null? p)
+            '()
+            (cons (vector-ref (get-register-contents gc-machine 'the-cars) p)
+                  (loop (vector-ref (get-register-contents gc-machine 'the-cdrs)
+                                    p))))))
+      </SCHEME>
+    </SNIPPET>
     <SNIPPET POSTPADDING="no">
       <NAME>testing_5_3_2</NAME>
       <SCHEMEREQUIRES>is_operation_exp</SCHEMEREQUIRES>
       <SCHEMEREQUIRES>make_new_machine_scheme</SCHEMEREQUIRES>
       <SCHEMEREQUIRES>make_machine</SCHEMEREQUIRES>
       <SCHEMEREQUIRES>start</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>testing_5_3_2_begin_scheme</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>begin_garbage_collection</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>gc_loop</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>update_head</SCHEMEREQUIRES>
+      <SCHEMEREQUIRES>relocate_old_result_in_new</SCHEMEREQUIRES>
+      <SCHEMEEXAMPLE>testing_5_3_2_example_scheme</SCHEMEEXAMPLE>
       <REQUIRES>tagged_list</REQUIRES>
       <REQUIRES>make_go_to</REQUIRES>
       <REQUIRES>pop</REQUIRES>
       <REQUIRES>lookup1</REQUIRES>
       <REQUIRES>go_to_go_to_dest</REQUIRES>
       <REQUIRES>make_register</REQUIRES>
-      <SCHEME EVAL="no">
+      <SCHEME>
       gc-flip
       (assign temp (reg the-cdrs))
       (assign the-cdrs (reg new-cdrs))
@@ -1902,104 +1948,6 @@ get_register_contents(evaluator_machine, "free");
   assign("the_heads", reg("new_heads")),
   assign("new_heads", reg("temp"))
       </JAVASCRIPT>
-      <SCHEME_TEST>
-(define gc-machine
-  (make-machine
-   '(the-cars the-cdrs new-cars new-cdrs root free scan old new
-     relocate-continue oldcr temp)
-   (list (list '+ +)
-         (list '= =)
-         (list 'vector-ref vector-ref)
-         (list 'vector-set! vector-set!)
-         (list 'pointer-to-pair? number?)
-         (list 'broken-heart?
-               (lambda (x) (eq? x 'broken-heart))))
-   '(
-    begin-garbage-collection
-      (assign free (const 0))
-      (assign scan (const 0))
-      (assign old (reg root))
-      (assign relocate-continue (label reassign-root))
-      (goto (label relocate-old-result-in-new))
-    reassign-root
-      (assign root (reg new))
-      (goto (label gc-loop))
-
-    gc-loop
-      (test (op =) (reg scan) (reg free))
-      (branch (label gc-flip))
-      (assign old (op vector-ref) (reg new-cars) (reg scan))
-      (assign relocate-continue (label update-car))
-      (goto (label relocate-old-result-in-new))
-
-    update-car
-      (perform
-      (op vector-set!) (reg new-cars) (reg scan) (reg new))
-      (assign old (op vector-ref) (reg new-cdrs) (reg scan))
-      (assign relocate-continue (label update-cdr))
-      (goto (label relocate-old-result-in-new))
-
-    update-cdr
-      (perform
-      (op vector-set!) (reg new-cdrs) (reg scan) (reg new))
-      (assign scan (op +) (reg scan) (const 1))
-      (goto (label gc-loop))
-
-    relocate-old-result-in-new
-      (test (op pointer-to-pair?) (reg old))
-      (branch (label pair))
-      (assign new (reg old))
-      (goto (reg relocate-continue))
-    pair
-      (assign oldcr (op vector-ref) (reg the-cars) (reg old))
-      (test (op broken-heart?) (reg oldcr))
-      (branch (label already-moved))
-      (assign new (reg free)) 
-
-      (assign free (op +) (reg free) (const 1))
-
-      (perform (op vector-set!)
-      (reg new-cars) (reg new) (reg oldcr))
-      (assign oldcr (op vector-ref) (reg the-cdrs) (reg old))
-      (perform (op vector-set!)
-      (reg new-cdrs) (reg new) (reg oldcr))
-
-      (perform (op vector-set!)
-      (reg the-cars) (reg old) (const broken-heart))
-      (perform
-      (op vector-set!) (reg the-cdrs) (reg old) (reg new))
-      (goto (reg relocate-continue))
-    already-moved
-      (assign new (op vector-ref) (reg the-cdrs) (reg old))
-      (goto (reg relocate-continue))
-
-          gc-flip
-          (assign temp (reg the-cdrs))
-          (assign the-cdrs (reg new-cdrs))
-          (assign new-cdrs (reg temp))
-          (assign temp (reg the-cars))
-          (assign the-cars (reg new-cars))
-          (assign new-cars (reg temp))
-
-     )))
-
-;; the list (a b c), starting at index 1, among two garbage pairs
-(set-register-contents! gc-machine 'the-cars (vector 'x 'a 'y 'b 'c))
-(set-register-contents! gc-machine 'the-cdrs (vector 0 3 2 4 '()))
-(set-register-contents! gc-machine 'new-cars (make-vector 5 '()))
-(set-register-contents! gc-machine 'new-cdrs (make-vector 5 '()))
-(set-register-contents! gc-machine 'root 1)
-(start gc-machine)
-
-;; the number of pairs in use, followed by the elements of the list
-(cons (get-register-contents gc-machine 'free)
-      (let loop ((p (get-register-contents gc-machine 'root)))
-        (if (null? p)
-            '()
-            (cons (vector-ref (get-register-contents gc-machine 'the-cars) p)
-                  (loop (vector-ref (get-register-contents gc-machine 'the-cdrs)
-                                    p))))))
-      </SCHEME_TEST>
     </SNIPPET>
   </TEXT>
 
