@@ -53,17 +53,6 @@ export const runInEvaluator = (node, program, store, collectRequires) => {
   return `\n\n${evaluatorStr}\n\n(run-program '(\n${program.trim()}\n))\n`;
 };
 
-// scm-slang wants the imports of a program ahead of everything else, but a snippet
-// that imports may be required after others. The newline in front keeps the first
-// import off the comment line that heads a program.
-const SCHEME_IMPORT = /^\(import "[^"]*"\s*\([^()]*\)\)[^\S\n]*\n?/gm;
-export const importsFirst = program => {
-  const imports = program.match(SCHEME_IMPORT);
-  if (!imports) return program;
-  const rest = program.replace(SCHEME_IMPORT, "");
-  return `\n${imports.map(form => form.trim()).join("\n")}\n\n${rest}`;
-};
-
 export const setupSnippetsJs = node => {
   const snippets = node.getElementsByTagName("SNIPPET");
   for (let i = 0; snippets[i]; i++) {
@@ -192,13 +181,11 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
 
     if (fileFormat === lang.key) {
       writeTo.push(
-        importsFirst(
-          runInEvaluator(
-            node,
-            reqStr + codeStr_run + exampleStr,
-            snippetStore,
-            recursiveGetRequires
-          )
+        runInEvaluator(
+          node,
+          reqStr + codeStr_run + exampleStr,
+          snippetStore,
+          recursiveGetRequires
         )
       );
       // SCHEMEEXPECTED is for results that differ in the Scheme edition only.

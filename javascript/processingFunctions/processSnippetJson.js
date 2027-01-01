@@ -11,7 +11,6 @@ import {
   requiredNames,
   exampleNames,
   runInEvaluator,
-  importsFirst,
   evaluatorRequires,
   snippetChapter
 } from "./processSnippetJs.js";
@@ -234,7 +233,7 @@ export const processSnippetJson = (node, snippet) => {
           lang.displayName +
           " " +
           chapterIndex +
-          importsFirst(program)
+          program
       );
 
       // The frontend's embedded evaluator reads this hash to pick which
