@@ -199,8 +199,122 @@ concurrent_execute($f_{1}$, $f_{2}$, $\ldots$, $f_{k}$)
 
   <TEXT>
     As an example of how this is used, consider
+    <SNIPPET HIDE="yes">
+      <NAME>parallel_execute_scheme</NAME>
+      <SCHEME>
+; MIT Scheme has no parallel-execute. Its threads take turns at a timer
+; interrupt, so the procedures really do interleave.
+(define (parallel-execute . procedures)
+  (define running (length procedures))
+  (define (start procedure)
+    (create-thread
+     false
+     (lambda ()
+       (procedure)
+       (without-interrupts
+        (lambda () (set! running (- running 1)))))))
+  (define (wait)
+    (if (&gt; running 0)
+        (begin (yield-current-thread)
+               (wait))))
+  (for-each start procedures)
+  (wait)
+  "all threads terminated")
+      </SCHEME>
+    </SNIPPET>
+    <SNIPPET HIDE="yes">
+      <NAME>serializer_test_scheme</NAME>
+      <SCHEMEREQUIRES>parallel_execute_scheme</SCHEMEREQUIRES>
+      <SCHEME>
+(define count 0)
+(define (repeat n action)
+  (if (&gt; n 0)
+      (begin (action) (repeat (- n 1) action))))
+; lets the other thread run between the reading and the writing of count
+(define (increment)
+  (let ((old count))
+    (yield-current-thread)
+    (set! count (+ old 1))))
+(define s (make-serializer))
+(define (worker)
+  (repeat 10 (s increment)))
+(parallel-execute worker worker)
+count
+      </SCHEME>
+    </SNIPPET>
+    <SNIPPET HIDE="yes">
+      <NAME>mutex_test_scheme</NAME>
+      <SCHEMEREQUIRES>parallel_execute_scheme</SCHEMEREQUIRES>
+      <SCHEME>
+(define count 0)
+(define (repeat n action)
+  (if (&gt; n 0)
+      (begin (action) (repeat (- n 1) action))))
+; lets the other thread run between the reading and the writing of count
+(define (increment)
+  (let ((old count))
+    (yield-current-thread)
+    (set! count (+ old 1))))
+(define m (make-mutex))
+(define (worker)
+  (repeat 10 (lambda ()
+                (m 'acquire)
+                (increment)
+                (m 'release))))
+(parallel-execute worker worker)
+count
+      </SCHEME>
+    </SNIPPET>
+    <SNIPPET HIDE="yes">
+      <NAME>test_and_set_test_scheme</NAME>
+      <SCHEMEREQUIRES>parallel_execute_scheme</SCHEMEREQUIRES>
+      <SCHEME>
+(define count 0)
+(define (repeat n action)
+  (if (&gt; n 0)
+      (begin (action) (repeat (- n 1) action))))
+; lets the other thread run between the reading and the writing of count
+(define (increment)
+  (let ((old count))
+    (yield-current-thread)
+    (set! count (+ old 1))))
+(define cell (list false))
+(define (locked-increment)
+  (if (test-and-set! cell)
+      (locked-increment)
+      (begin (increment)
+             (set-car! cell false))))
+(define (worker)
+  (repeat 10 locked-increment))
+(parallel-execute worker worker)
+count
+      </SCHEME>
+    </SNIPPET>
+    <SNIPPET HIDE="yes">
+      <NAME>make_account_and_serializer_test_scheme</NAME>
+      <SCHEMEREQUIRES>parallel_execute_scheme</SCHEMEREQUIRES>
+      <SCHEME>
+(define account (make-account-and-serializer 100))
+(define (repeat n action)
+  (if (&gt; n 0)
+      (begin (action) (repeat (- n 1) action))))
+; lets the other thread run between the reading and the writing of the balance
+(define (slow-deposit)
+  (let ((old (account 'balance)))
+    (yield-current-thread)
+    ((account 'withdraw) (- (account 'balance) old))
+    ((account 'deposit) 1)))
+(define protected-deposit
+  ((account 'serializer) slow-deposit))
+(define (worker)
+  (repeat 10 protected-deposit))
+(parallel-execute worker worker)
+(account 'balance)
+      </SCHEME>
+    </SNIPPET>
     <SNIPPET CHAP="3">
       <NAME>concurrent_execute_example</NAME>
+      <SCHEMEREQUIRES>parallel_execute_scheme</SCHEMEREQUIRES>
       <EXPECTED>'all threads terminated'</EXPECTED>
       <SCHEME>
 (define x 10)
@@ -369,6 +483,7 @@ concurrent_execute(() => { x = x * x; },
     Thus, in contrast to the example above, executing
     <SNIPPET CHAP="3">
       <NAME>serializer_example</NAME>
+      <SCHEMEREQUIRES>parallel_execute_scheme</SCHEMEREQUIRES>
       <REQUIRES>serializer</REQUIRES>
       <EXPECTED>'all threads terminated'</EXPECTED>
       <SCHEME>
@@ -506,6 +621,7 @@ function make_account(balance) {
     execution shown above remain if we instead serialize execution as follows:
     <SNIPPET CHAP="3" POSTPADDING="no">
       <NAME>serializer_example_2</NAME>
+      <SCHEMEREQUIRES>parallel_execute_scheme</SCHEMEREQUIRES>
       <REQUIRES>serializer</REQUIRES>
       <EXPECTED>'all threads terminated'</EXPECTED>
       <SCHEME>
@@ -544,6 +660,7 @@ The value 110 is no longer possible, because <SCHEMEINLINE>x</SCHEMEINLINE> cann
     that can result from executing
     <SNIPPET CHAP="3">
       <NAME>serializer_example_3</NAME>
+      <SCHEMEREQUIRES>parallel_execute_scheme</SCHEMEREQUIRES>
       <EXPECTED>'all threads terminated'</EXPECTED>
       <SCHEME>
 (define x 10)
@@ -563,6 +680,7 @@ concurrent_execute(() => { x = x * x; },
     <JAVASCRIPT>functions:</JAVASCRIPT></SPLITINLINE>
     <SNIPPET CHAP="3" POSTPADDING="no">
       <NAME>serializer_example_4</NAME>
+      <SCHEMEREQUIRES>parallel_execute_scheme</SCHEMEREQUIRES>
       <REQUIRES>serializer</REQUIRES>
       <EXPECTED>'all threads terminated'</EXPECTED>
       <SCHEME>
@@ -904,6 +1022,8 @@ function exchange(account1, account2) {
     <SCHEMEINDEX><ORDER>make-account-and-serializer</ORDER><SCHEMEINLINE>make-account-and-serializer</SCHEMEINLINE></SCHEMEINDEX><SNIPPET CHAP="3">
       <INDEX><DECLARATION>make_account_and_serializer</DECLARATION></INDEX> 
       <NAME>make_account_and_serializer</NAME>
+      <SCHEMEEXAMPLE>make_account_and_serializer_test_scheme</SCHEMEEXAMPLE>
+      <SCHEMEEXPECTED>120</SCHEMEEXPECTED>
       <REQUIRES>serializer</REQUIRES>
       <EXPECTED>'all threads terminated'</EXPECTED>
       <SCHEME>
@@ -1399,6 +1519,8 @@ display(my_account("balance"));
     <SCHEMEINDEX><ORDER>make-serializer</ORDER><SCHEMEINLINE>make-serializer</SCHEMEINLINE></SCHEMEINDEX><SNIPPET CHAP="3">
       <INDEX><DECLARATION>make_serializer</DECLARATION></INDEX> 
       <NAME>serializer</NAME>
+      <SCHEMEEXAMPLE>serializer_test_scheme</SCHEMEEXAMPLE>
+      <SCHEMEEXPECTED>20</SCHEMEEXPECTED>
       <REQUIRES>mutex</REQUIRES>
       <EXPECTED>'all threads terminated'</EXPECTED>
       <SCHEME>
@@ -1491,6 +1613,9 @@ function make_serializer() {
     <SCHEMEINDEX><ORDER>make-mutex</ORDER><SCHEMEINLINE>make-mutex</SCHEMEINLINE></SCHEMEINDEX><SNIPPET CHAP="3">
       <INDEX><DECLARATION>make_mutex</DECLARATION></INDEX> 
       <NAME>mutex</NAME>
+      <SCHEMEEXAMPLE>mutex_test_scheme</SCHEMEEXAMPLE>
+      <SCHEMEEXPECTED>20</SCHEMEEXPECTED>
+      <SCHEMEREQUIRES>test_and_set</SCHEMEREQUIRES>
       <EXPECTED>'all threads terminated'</EXPECTED>
       <SCHEME>
 (define (make-mutex)
@@ -1547,6 +1672,8 @@ function clear(cell) {
     <SCHEMEINDEX><ORDER>test-and-set!</ORDER><SCHEMEINLINE>test-and-set!</SCHEMEINLINE></SCHEMEINDEX><SNIPPET CHAP="3">
       <INDEX><DECLARATION>test_and_set</DECLARATION></INDEX> 
       <NAME>test_and_set</NAME>
+      <SCHEMEEXAMPLE>test_and_set_test_scheme</SCHEMEEXAMPLE>
+      <SCHEMEEXPECTED>20</SCHEMEEXPECTED>
       <EXPECTED>'all threads terminated'</EXPECTED>
       <SCHEME>
 (define (test-and-set! cell)
@@ -1555,6 +1682,15 @@ function clear(cell) {
       (begin (set-car! cell true)
         false)))
       </SCHEME>
+      <SCHEME_RUN>
+(define (test-and-set! cell)
+  (without-interrupts
+   (lambda ()
+     (if (car cell)
+         true
+         (begin (set-car! cell true)
+                false)))))
+      </SCHEME_RUN>
       <JAVASCRIPT>
 function test_and_set(cell) {
     if (head(cell)) {
