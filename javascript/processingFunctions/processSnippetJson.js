@@ -15,6 +15,7 @@ import {
   snippetChapter
 } from "./processSnippetJs.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
+import mitOnly from "../mitOnly.cjs";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
 const lang = getEdition().language;
@@ -180,12 +181,17 @@ export const processSnippetJson = (node, snippet) => {
       }
 
       const provided = evaluatorRequires(node, recursiveGetRequires);
+      // Section 3.4 of the Scheme edition opens in the language with threads
+      const concurrent = lang.key === "scm" && /^3\.4(\.|$)/.test(chapterIndex);
       let reqStr = "";
       for (const reqName of reqSet) {
         if (provided.has(reqName)) continue;
         const snippetEntry = snippetStore[reqName];
-        if (snippetEntry?.codeStr && reqName !== nameStr) {
-          reqStr += "\n\n" + snippetEntry.codeStr;
+        const code = concurrent
+          ? snippetEntry?.codeStr?.replace(mitOnly.MIT_ONLY, "").trim()
+          : snippetEntry?.codeStr;
+        if (code && reqName !== nameStr) {
+          reqStr += "\n\n" + code;
         }
       }
 
@@ -204,7 +210,11 @@ export const processSnippetJson = (node, snippet) => {
       // Neither Source (JavaScript) nor Python has a chapter 5 sublanguage
       // (register machines uses the "full" chapter 4 language in both), so
       // it's capped at 4.
-      const chap = implicit_chap === "5" ? "4" : implicit_chap;
+      const chap = concurrent
+        ? "3Concurrent"
+        : implicit_chap === "5"
+          ? "4"
+          : implicit_chap;
       const unwrapped = reqStr + "\n\n" + codeStr_run + exampleStr;
       const program = runInEvaluator(
         node,

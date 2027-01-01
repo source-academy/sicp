@@ -11,6 +11,7 @@ import { recursiveProcessTextLatex, processTextLatex } from "../parseXmlLatex";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
+import mitOnly from "../mitOnly.cjs";
 
 // Tag names of the edition's non-Scheme language (JAVASCRIPT* by default).
 const lang = getEdition().language;
@@ -348,12 +349,17 @@ export const processSnippetPdf = (node, writeTo) => {
       }
       const exampleStr = exampleArr.join("");
 
+      // A program that brings MIT's parallel-execute opens in the language that
+      // has its own.
+      const concurrent = lang.key === "scm" && mitOnly.MIT_ONLY.test(reqStr);
       // make url for source academy link
       const compressed = lzString.compressToEncodedURIComponent(
-        reqStr + codeStr_run + exampleStr
+        (concurrent ? reqStr.replace(mitOnly.MIT_ONLY, "") : reqStr) +
+          codeStr_run +
+          exampleStr
       );
       // in this version we dont have access to the current chapter
-      const chap = 4; // hard-wire chapter to 4
+      const chap = concurrent ? "3Concurrent" : 4; // hard-wire chapter to 4
       const hash = makePlaygroundHash(lang.key, chap, compressed);
       const url = sourceAcademyURL + "/playground\\#" + hash;
 
