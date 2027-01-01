@@ -358,17 +358,13 @@
 ; value of the problem before it.
 (define (run-program forms)
   (define env (setup-environment))
-  (define return false)
-  (define (no-more-values) (return 'no-more-values))
+  ; The evaluator passes on to success and to fail as the last thing it does, so
+  ; their values are the value of ambeval
+  (define (no-more-values) 'no-more-values)
   (define retry no-more-values)
   (define (success value fail)
     (set! retry fail)
-    (return value))
-  (define (next start)
-    (call-with-current-continuation
-     (lambda (k)
-       (set! return k)
-       (start))))
+    value)
   ; A program is one problem, so a later requirement can make an earlier amb
   ; choose again; try-again separates what is typed after it.
   (define (first-problem forms)
@@ -378,15 +374,14 @@
   (define (run forms value)
     (cond ((null? forms) value)
           ((eq? (car forms) 'try-again)
-           (run (cdr forms) (next retry)))
+           (run (cdr forms) (retry)))
           (else
            (let ((problem (first-problem forms)))
              (run (list-tail forms (length problem))
-                  (next (lambda ()
-                          (ambeval (cons 'begin problem)
-                                   env
-                                   success
-                                   no-more-values))))))))
+                  (ambeval (cons 'begin problem)
+                           env
+                           success
+                           no-more-values))))))
   (for-each (lambda (name object)
               (define-variable! name (list 'primitive object) env))
             '(memq member append abs even? integer? sqrt length cadr)
