@@ -40,10 +40,9 @@ export const evaluatorRequires = (node, collectRequires) => {
 
 // The book's evaluators need all of the language, whatever the program that is
 // given to them needs.
-export const snippetChapter = node =>
-  evaluatorRequires(node, recursiveGetRequires).size > 0
-    ? "4"
-    : node.getAttribute("CHAP");
+// provided: what evaluatorRequires found, in the store of the caller's generator
+export const snippetChapter = (node, provided) =>
+  provided.size > 0 ? "4" : node.getAttribute("CHAP");
 
 export const runInEvaluator = (node, program, store, collectRequires) => {
   const names = evaluatorRequires(node, collectRequires);
@@ -115,7 +114,8 @@ const recursiveGetRequires = (name, seen) => {
 export const processSnippetJs = (node, writeTo, fileFormat) => {
   const jsSnippet = node.getElementsByTagName(lang.blockTag)[0];
   if (jsSnippet) {
-    const chapter = snippetChapter(node);
+    const provided = evaluatorRequires(node, recursiveGetRequires);
+    const chapter = snippetChapter(node, provided);
     if (chapter) {
       writeTo.push(lang.commentPrefix + " chapter=" + chapter + " \n");
     }
@@ -154,7 +154,6 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
       }
     }
 
-    const provided = evaluatorRequires(node, recursiveGetRequires);
     const reqArr = [];
     for (const reqName of reqSet) {
       if (provided.has(reqName)) continue;
