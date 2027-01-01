@@ -52,7 +52,7 @@ A program that differs from the printed code in one place does not need a copy o
 <SCHEME>(define (half x) <PART NAME="divisor">(/ x 2)</PART>)</SCHEME>
 ```
 
-In a `_RUN` or `_TEST` tag, `CHUNK` stands for the printed code of the snippet it names. Each `WITH` inside it replaces a `PART`, by its own text or by the printed code of the snippet named by its `REF`:
+In a `_RUN` or `_TEST` tag, or in the code of a hidden snippet, `CHUNK` stands for the printed code of the snippet it names. Each `WITH` inside it replaces a `PART`, by its own text or by the printed code of the snippet named by its `REF`. An empty `WITH` removes the part:
 
 ```xml
 <SCHEME_RUN><CHUNK REF="half"><WITH PART="divisor">(/ x 2.0)</WITH></CHUNK></SCHEME_RUN>
