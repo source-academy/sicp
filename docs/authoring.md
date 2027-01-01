@@ -58,6 +58,8 @@ In a `_RUN` or `_TEST` tag, or in the code of a hidden snippet, `CHUNK` stands f
 <SCHEME_RUN><CHUNK REF="half"><WITH PART="divisor">(/ x 2.0)</WITH></CHUNK></SCHEME_RUN>
 ```
 
+`yarn checkcopies`, which CI runs, fails when hidden, `_RUN` or `_TEST` code of the Scheme edition nearly repeats a printed definition. A repetition that is meant to differ is listed, with the reason, in `javascript/checkCopiesAllowed.json`.
+
 ## Text
 
 | Tag | Meaning |
