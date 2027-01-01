@@ -4,8 +4,7 @@ import lzString from "lz-string";
 import {
   checkLongLineWarning,
   missingRequireWarning,
-  missingExampleWarning,
-  repeatedNameWarning
+  missingExampleWarning
 } from "./warnings.js";
 import { recursiveProcessTextLatex, processTextLatex } from "../parseXmlLatex";
 import recursiveProcessPureText from "./recursiveProcessPureText";
@@ -31,8 +30,7 @@ export const setupSnippetsPdf = node => {
     if (snippetName && jsSnippet) {
       const nameStr = snippetName.firstChild.nodeValue;
       if (snippetStore[nameStr]) {
-        repeatedNameWarning(nameStr);
-        return;
+        throw new Error(`Repeated SNIPPET name: ${nameStr}`);
       }
       const codeArr = [];
       recursiveProcessPureText(jsRunSnippet.firstChild, codeArr, {

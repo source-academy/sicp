@@ -1,10 +1,6 @@
 import { sourceAcademyURL } from "../constants";
 import lzString from "lz-string";
-import {
-  missingRequireWarning,
-  missingExampleWarning,
-  repeatedNameWarning
-} from "./warnings.js";
+import { missingRequireWarning, missingExampleWarning } from "./warnings.js";
 import { chapterIndex } from "../parseXmlHtml";
 import recursiveProcessPureText from "./recursiveProcessPureText";
 import { getEdition } from "../editions.js";
@@ -28,8 +24,7 @@ export const setupSnippetsHtml = node => {
     if (snippetName && jsSnippet) {
       const nameStr = snippetName.firstChild.nodeValue;
       if (snippetStore[nameStr]) {
-        repeatedNameWarning(nameStr);
-        return;
+        throw new Error(`Repeated SNIPPET name: ${nameStr}`);
       }
       const codeArr = [];
       recursiveProcessPureText(jsRunSnippet.firstChild, codeArr);
