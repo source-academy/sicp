@@ -8,8 +8,8 @@
 //   `sourceacademy-sicp` for Python) when JS_SLANG=0.
 // - py: py-slang (the @sourceacademy/py-slang npm package), or CPython
 //   (scripts/run_py.py, which uses the `sicp` PyPI package) when PY_SLANG=0.
-// - scm: MIT/GNU Scheme (the `mit-scheme` binary), the only edition with no
-//   in-repo interpreter alternative.
+// - scm: MIT/GNU Scheme (the `mit-scheme` binary), or scm-slang when SCM_SLANG
+//   is the path of a build of it.
 
 // This file is an ES module (package.json has "type": "module"), so recreate
 // `require` for the CommonJS dependencies it uses.
@@ -81,6 +81,12 @@ const DEFAULT_SOURCE_FOLDER = IS_PYTHON
     ? "programs_scm"
     : "programs_js";
 const DEFAULT_CHAPTER = 4;
+
+// e.g. ../scm-slang/dist/scheme-runner.cjs
+const SCM_SLANG = process.env.SCM_SLANG && Path.resolve(process.env.SCM_SLANG);
+const SCM_SLANG_RUNNER = require("url").fileURLToPath(
+  new URL("./run_scm_slang.cjs", import.meta.url)
+);
 
 // The sections of the JavaScript edition whose programs are written for the lazy, the
 // non-deterministic (amb) or the concurrent language, which no evaluator has: 3.4.2 (concurrency),
@@ -380,17 +386,36 @@ const schemeDriver = program_path => `
 (exit)
 `;
 
+// A program opens online at the chapter it is annotated with, or else at the
+// chapter of the book it is in.
+function schemeChapter(file_path) {
+  const firstLine = readFileSync(file_path, { encoding: "utf-8" }).split("\n")[0];
+  const annotated = /chapter=\s*(\d+)/.exec(firstLine);
+  const section = /chapter(\d)/.exec(file_path);
+  return Number(annotated?.[1] ?? Math.min(Number(section?.[1] ?? 4), 4));
+}
+
+function runScheme(file_path) {
+  if (SCM_SLANG) {
+    return execFileSync(
+      process.execPath,
+      [SCM_SLANG_RUNNER, SCM_SLANG, file_path, String(schemeChapter(file_path))],
+      { stdio: "pipe", encoding: "utf-8", timeout: 60000 }
+    );
+  }
+  return execFileSync(MIT_SCHEME, ["--quiet"], {
+    input: schemeDriver(file_path), stdio: "pipe", encoding: "utf-8"
+  });
+}
+
 /**
- * Runs a Scheme-edition program through MIT/GNU Scheme (the only interpreter
- * wired up for this edition) and checks it against the expected output.
+ * Runs a Scheme-edition program and checks it against the expected output.
  */
 async function test_scheme(file_path, expected_output) {
   console.log(`${file_path}, expecting: ${expected_output}`);
 
   try {
-    const raw = execFileSync(MIT_SCHEME, ["--quiet"], {
-      input: schemeDriver(file_path), stdio: "pipe", encoding: "utf-8"
-    });
+    const raw = runScheme(file_path);
     const resultLine = raw
       .split("\n")
       .find(line => line.startsWith(SCM_RESULT_PREFIX) || line.startsWith(SCM_ERROR_PREFIX));

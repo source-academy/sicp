@@ -38,6 +38,13 @@ export const evaluatorRequires = (node, collectRequires) => {
   return names;
 };
 
+// The book's evaluators need all of the language, whatever the program that is
+// given to them needs.
+export const snippetChapter = node =>
+  evaluatorRequires(node, recursiveGetRequires).size > 0
+    ? "4"
+    : node.getAttribute("CHAP");
+
 export const runInEvaluator = (node, program, store, collectRequires) => {
   const names = evaluatorRequires(node, collectRequires);
   if (names.size === 0) return program;
@@ -108,10 +115,9 @@ const recursiveGetRequires = (name, seen) => {
 export const processSnippetJs = (node, writeTo, fileFormat) => {
   const jsSnippet = node.getElementsByTagName(lang.blockTag)[0];
   if (jsSnippet) {
-    if (node.getAttribute("CHAP")) {
-      writeTo.push(
-        lang.commentPrefix + " chapter=" + node.getAttribute("CHAP") + " \n"
-      );
+    const chapter = snippetChapter(node);
+    if (chapter) {
+      writeTo.push(lang.commentPrefix + " chapter=" + chapter + " \n");
     }
 
     // JavaScript source for running. Overrides JAVASCRIPT if present.
