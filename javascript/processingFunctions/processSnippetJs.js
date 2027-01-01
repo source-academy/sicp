@@ -21,14 +21,15 @@ export const exampleNames = node =>
     Array.from(node.getElementsByTagName(tag), e => e.firstChild.nodeValue)
   );
 
-// Some Scheme programs are written for one of the book's own evaluators. The
-// snippet that SCHEMEEVALUATOR names defines run-program, which is given the
-// program as data.
+// Some programs are written for one of the book's own evaluators. The snippet
+// that SCHEMEEVALUATOR or JAVASCRIPTEVALUATOR names defines run_program, which
+// is given the program as data.
 // What the evaluator defines is left out of the program that is given to it.
 export const evaluatorRequires = (node, collectRequires) => {
-  const evaluator = node.getElementsByTagName("SCHEMEEVALUATOR")[0];
+  const tag = { scm: "SCHEMEEVALUATOR", js: "JAVASCRIPTEVALUATOR" }[lang.key];
+  const evaluator = tag && node.getElementsByTagName(tag)[0];
   const names = new Set();
-  if (lang.key === "scm" && evaluator) {
+  if (evaluator) {
     collectRequires(evaluator.firstChild.nodeValue, names);
   }
   return names;
@@ -46,7 +47,12 @@ export const runInEvaluator = (node, program, store, collectRequires) => {
   const evaluatorStr = Array.from(names, name => store[name]?.codeStr)
     .filter(Boolean)
     .join("\n\n");
-  return `\n\n${evaluatorStr}\n\n(run-program '(\n${program.trim()}\n))\n`;
+  const source = program.trim();
+  const call =
+    lang.key === "js"
+      ? `run_program(\`\n${source.replace(/\\|`|\$(?=\{)/g, "\\$&")}\n\`);`
+      : `(run-program '(\n${source}\n))`;
+  return `\n\n${evaluatorStr}\n\n${call}\n`;
 };
 
 export const setupSnippetsJs = node => {
@@ -111,7 +117,10 @@ const recursiveGetRequires = (name, seen, visiting = new Set()) => {
 export const processSnippetJs = (node, writeTo, fileFormat) => {
   const jsSnippet = node.getElementsByTagName(lang.blockTag)[0];
   if (jsSnippet) {
-    const provided = evaluatorRequires(node, recursiveGetRequires);
+    const provided =
+      lang.key === "js"
+        ? new Set()
+        : evaluatorRequires(node, recursiveGetRequires);
     const chapter = snippetChapter(node, provided);
     if (chapter) {
       writeTo.push(lang.commentPrefix + " chapter=" + chapter + " \n");
@@ -176,12 +185,14 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
 
     if (fileFormat === lang.key) {
       writeTo.push(
-        runInEvaluator(
-          node,
-          reqStr + codeStr_run + exampleStr,
-          snippetStore,
-          recursiveGetRequires
-        )
+        lang.key === "js"
+          ? reqStr + codeStr_run + exampleStr
+          : runInEvaluator(
+              node,
+              reqStr + codeStr_run + exampleStr,
+              snippetStore,
+              recursiveGetRequires
+            )
       );
       // SCHEMEEXPECTED is for results that differ in the Scheme edition only.
       const expectedNode =
