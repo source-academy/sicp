@@ -7,7 +7,6 @@ import {
 } from "./warnings.js";
 import { chapterIndex } from "../parseXmlHtml";
 import recursiveProcessPureText from "./recursiveProcessPureText";
-import { processRuneModule } from "./processModuleImports.js";
 import { getEdition } from "../editions.js";
 import { makePlaygroundHash } from "./playgroundHash.js";
 
@@ -175,14 +174,6 @@ export const processSnippetHtml = (node, writeTo, split) => {
       const explicit_chap = node.getAttribute("CHAP");
       const implicit_chap = explicit_chap ? explicit_chap : current_chap;
       const chap = implicit_chap === "5" ? "4" : implicit_chap;
-      let ext = node.getAttribute("EXT");
-      let importStatement = "";
-
-      if (ext === "RUNES") {
-        importStatement =
-          "\n\n" + processRuneModule(reqStr + " " + codeStr_run + exampleStr);
-      }
-
       // make url for source academy link
       const compressed = lzString.compressToEncodedURIComponent(
         lang.commentPrefix +
@@ -190,7 +181,6 @@ export const processSnippetHtml = (node, writeTo, split) => {
           lang.displayName +
           " " +
           chapterIndex +
-          importStatement +
           reqStr +
           "\n\n" +
           codeStr_run +

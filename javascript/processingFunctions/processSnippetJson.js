@@ -6,7 +6,6 @@ import {
 } from "./warnings.js";
 import { chapterIndex } from "../parseXmlJson";
 import recursiveProcessPureText from "./recursiveProcessPureText";
-import { processRuneModule } from "./processModuleImports.js";
 import { getEdition } from "../editions.js";
 import {
   requiredNames,
@@ -205,15 +204,6 @@ export const processSnippetJson = (node, snippet) => {
       // (register machines uses the "full" chapter 4 language in both), so
       // it's capped at 4.
       const chap = implicit_chap === "5" ? "4" : implicit_chap;
-      let ext = node.getAttribute("EXT");
-      let importStatement = "";
-
-      // The rune import is JavaScript syntax.
-      if (ext === "RUNES" && lang.key !== "scm") {
-        importStatement =
-          "\n\n" + processRuneModule(reqStr + " " + codeStr_run + exampleStr);
-      }
-
       const unwrapped = reqStr + "\n\n" + codeStr_run + exampleStr;
       const program = runInEvaluator(
         node,
@@ -227,7 +217,6 @@ export const processSnippetJson = (node, snippet) => {
           lang.displayName +
           " " +
           chapterIndex +
-          importStatement +
           program
       );
 
@@ -241,11 +230,7 @@ export const processSnippetJson = (node, snippet) => {
         const before = program.slice(0, program.lastIndexOf(codeStr_run));
         addToSnippet("prependLength", before.split("\n").length - 2, snippet);
       } else if (reqStr) {
-        let prependLength = reqStr.split("\n").length;
-        if (importStatement) {
-          prependLength += 2;
-        }
-        addToSnippet("prependLength", prependLength, snippet);
+        addToSnippet("prependLength", reqStr.split("\n").length, snippet);
       } else {
         addToSnippet("prependLength", 0, snippet);
       }
