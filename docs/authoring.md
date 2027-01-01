@@ -28,6 +28,8 @@ In the rest of this page, `JAVASCRIPT` stands for `PYTHON` too: the tags `JAVASC
 | `LATEX` | `no` | `yes`: the program contains LaTeX formulas between `$` |
 | `POSTPADDING` | `yes` | `no`: no space after the snippet |
 
+`EVAL="no"` on a code tag, as in `<SCHEME EVAL="no">`, does the same for one edition only.
+
 | Tag | Meaning |
 | --- | --- |
 | `NAME` | the name by which other snippets refer to this one |

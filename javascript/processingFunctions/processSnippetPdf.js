@@ -223,6 +223,7 @@ export const processSnippetPdf = (node, writeTo) => {
 
     if (
       node.getAttribute("EVAL") === "no" ||
+      jsSnippet.getAttribute("EVAL") === "no" ||
       node.getAttribute("LATEX") === "yes"
     ) {
       let codeEnv = isSmall

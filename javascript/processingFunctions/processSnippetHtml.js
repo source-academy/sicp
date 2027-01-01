@@ -97,7 +97,10 @@ export const processSnippetHtml = (node, writeTo, split) => {
       //checkLongLineWarning(codeStr);
     }
 
-    if (node.getAttribute("EVAL") === "no") {
+    if (
+      node.getAttribute("EVAL") === "no" ||
+      jsSnippet.getAttribute("EVAL") === "no"
+    ) {
       writeTo.push("<pre class='prettyprint no-eval'>\n");
       writeTo.push(codeStr);
       writeTo.push("</pre>");
