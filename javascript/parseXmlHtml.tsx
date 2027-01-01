@@ -302,6 +302,11 @@ let processTextFunctionsHtml = {
     writeTo.push(`<IMAGE src="${toIndexFolder}${node.getAttribute("src")}"/>`);
   },
 
+  // Marks code that a CHUNK can replace; see recursiveProcessPureText
+  PART: (node, writeTo) => {
+    recursiveProcessTextHtml(node.firstChild, writeTo);
+  },
+
   LINK: (node, writeTo) => {
     writeTo.push(
       "<a address='" +

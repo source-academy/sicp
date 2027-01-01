@@ -62,6 +62,9 @@ const validTags = new Set([
   lang.promptTag,
   "ORDER",
   "SCHEME",
+  "CHUNK",
+  "PART",
+  "WITH",
   "SOLUTION",
 
   // ignoreTags (treat tag as meaningless wrapper)
