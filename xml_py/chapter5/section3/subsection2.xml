@@ -959,42 +959,12 @@ def flatten_llist_to_vectors(the_heads, the_tails, lst,
 
 # MACHINE
 
-def get_contents(register):
-    return register('get')
+<CHUNK REF="get_contents"/>
 
-def set_contents(register, value):
-    return register('set')(value)
-
-def make_stack():
-    stack = None
-    def push(x):
-        nonlocal stack
-        stack = pair(x, stack)
-        return 'done'
-    def pop():
-        nonlocal stack
-        if is_none(stack):
-            error('empty stack -- pop')
-        else:
-            top = head(stack)
-            stack = tail(stack)
-            return top
-    def initialize():
-        nonlocal stack
-        stack = None
-        return 'done'
-    def dispatch(message):
-        if message == 'push':
-            return push
-        elif message == 'pop':
-            return pop()
-        elif message == 'initialize':
-            return initialize()
-        elif message == 'stack':
-            return stack
-        else:
-            return error('unknown request -- stack', message)
-    return dispatch
+<CHUNK REF="basic_make_stack"><WITH PART="else">elif message == 'stack':
+    return stack
+else:
+    return error('unknown request -- stack', message)</WITH></CHUNK>
 
 def make_new_machine():
     SIZE = make_register('SIZE')
@@ -1160,34 +1130,16 @@ def make_new_machine():
             return error('unknown request -- machine', message)
     return dispatch
 
-def make_machine(register_names, ops, controller):
-    machine = make_new_machine()
-    map(lambda reg_name: machine('allocate_register')(reg_name),
-        register_names)
-    machine('install_operations')(ops)
-    machine('install_instruction_sequence')(assemble(controller, machine))
-    return machine
+<CHUNK REF="for_each"/>
+<CHUNK REF="make_machine"/>
 
-def start(machine):
-    return machine('start')()
+<CHUNK REF="start"><WITH PART="call">machine('start')()</WITH></CHUNK>
 
-def get_register_contents(machine, register_name):
-    return get_contents(get_register(machine, register_name))
-
-def set_register_contents(machine, register_name, value):
-    set_contents(get_register(machine, register_name), value)
-    return 'done'
-
-def get_register(machine, reg_name):
-    return machine('get_register')(reg_name)
+<CHUNK REF="get_register"/>
 
 # ASSEMBLER
 
-def assemble(controller, machine):
-    def receive(insts, labels):
-        update_insts(insts, labels, machine)
-        return insts
-    return extract_labels(controller, receive)
+<CHUNK REF="assemble"/>
 
 def extract_labels(text, receive):
     def helper(insts, labels):
@@ -1202,39 +1154,13 @@ def extract_labels(text, receive):
     else:
         return extract_labels(tail(text), helper)
 
-def update_insts(insts, labels, machine):
-    pc = get_register(machine, 'pc')
-    flag = get_register(machine, 'flag')
-    stack = machine('stack')
-    ops = machine('operations')
-    return map(lambda i: set_inst_execution_fun(
-                   i,
-                   make_execution_function(inst_controller_instruction(i),
-                                           labels, machine, pc, flag,
-                                           stack, ops)),
-               insts)
+<CHUNK REF="update_insts"/>
 
-def make_inst(inst_controller_instruction):
-    return pair(inst_controller_instruction, None)
+<CHUNK REF="make_inst"/>
 
-def inst_controller_instruction(inst):
-    return head(inst)
+<CHUNK REF="make_label_entry"/>
 
-def inst_execution_fun(inst):
-    return tail(inst)
-
-def set_inst_execution_fun(inst, fun):
-    set_tail(inst, fun)
-
-def make_label_entry(label_name, insts):
-    return pair(label_name, insts)
-
-def lookup_label(labels, label_name):
-    val = assoc(label_name, labels)
-    if is_none(val):
-        return error('undefined label -- assemble', label_name)
-    else:
-        return tail(val)
+<CHUNK REF="lookup_label"/>
 
 def make_execution_function(inst, labels, machine, pc, flag, stack, ops):
     x = head(inst)
@@ -1262,23 +1188,9 @@ def make_execution_function(inst, labels, machine, pc, flag, stack, ops):
     else:
         return error('unknown instruction type -- assemble', inst)
 
-def make_assign_ef(inst, machine, labels, operations, pc):
-    target = get_register(machine, assign_reg_name(inst))
-    value_exp = assign_value_exp(inst)
-    if is_operation_exp(value_exp):
-        value_fun = make_operation_exp_ef(value_exp, machine, labels, operations)
-    else:
-        value_fun = make_primitive_exp_ef(value_exp, machine, labels)
-    def perform_assign():
-        set_contents(target, value_fun())
-        advance_pc(pc)
-    return perform_assign
+<CHUNK REF="make_assign"/>
 
-def assign_reg_name(assign_instruction):
-    return head(tail(assign_instruction))
-
-def assign_value_exp(assign_instruction):
-    return head(tail(tail(assign_instruction)))
+<CHUNK REF="assign_reg_name"><WITH PART="assign"/></CHUNK>
 
 def assign(reg_name, value_exp):
     return llist('assign', reg_name, value_exp)
@@ -1286,62 +1198,22 @@ def assign(reg_name, value_exp):
 def dump_memory():
     return llist('dump_memory', 'the_heads', 'the_tails')
 
-def advance_pc(pc):
-    set_contents(pc, tail(get_contents(pc)))
+<CHUNK REF="advance_pc"/>
 
-def make_test_ef(inst, machine, labels, operations, flag, pc):
-    condition = test_condition(inst)
-    if is_operation_exp(condition):
-        condition_fun = make_operation_exp_ef(condition, machine,
-                                              labels, operations)
-        def perform_test():
-            set_contents(flag, unwrap_ptr(condition_fun()))
-            advance_pc(pc)
-        return perform_test
-    else:
-        error('bad test instruction -- assemble', inst)
+<CHUNK REF="make_test"><WITH PART="condition">unwrap_ptr(condition_fun())</WITH></CHUNK>
 
-def test_condition(test_instruction):
-    return head(tail(test_instruction))
+<CHUNK REF="test_instruction_syntax"/>
 
-def test(condition):
-    return llist('test', condition)
+<CHUNK REF="make_branch_5"/>
 
-def make_branch_ef(inst, machine, labels, flag, pc):
-    dest = branch_dest(inst)
-    if is_label_exp(dest):
-        insts = lookup_label(labels, label_exp_label(dest))
-        def perform_branch():
-            if get_contents(flag):
-                set_contents(pc, insts)
-            else:
-                advance_pc(pc)
-        return perform_branch
-    else:
-        error('bad branch instruction -- assemble', inst)
-
-def branch_dest(branch_instruction):
-    return head(tail(branch_instruction))
+<CHUNK REF="branch_branch_dest"><WITH PART="branch"/></CHUNK>
 
 def branch(dest):
     return llist('branch', dest)
 
-def make_save_ef(inst, machine, stack, pc):
-    reg = get_register(machine, stack_inst_reg_name(inst))
-    def perform_save():
-        push(stack, get_contents(reg))
-        advance_pc(pc)
-    return perform_save
+<CHUNK REF="make_save"/>
 
-def make_restore_ef(inst, machine, stack, pc):
-    reg = get_register(machine, stack_inst_reg_name(inst))
-    def perform_restore():
-        set_contents(reg, pop(stack))
-        advance_pc(pc)
-    return perform_restore
-
-def stack_inst_reg_name(stack_instruction):
-    return head(tail(stack_instruction))
+<CHUNK REF="save_restore"><WITH PART="save"/><WITH PART="restore"/></CHUNK>
 
 def save(register_name):
     return llist('save', register_name)
@@ -1349,17 +1221,7 @@ def save(register_name):
 def restore(register_name):
     return llist('restore', register_name)
 
-def make_perform_ef(inst, machine, labels, operations, pc):
-    action = perform_action(inst)
-    if is_operation_exp(action):
-        action_fun = make_operation_exp_ef(action, machine,
-                                           labels, operations)
-        def perform_action_fun():
-            action_fun()
-            advance_pc(pc)
-        return perform_action_fun
-    else:
-        error('bad perform instruction -- assemble', inst)
+<CHUNK REF="make_perform"/>
 
 def perform_action(inst):
     return head(tail(inst))
@@ -1367,18 +1229,7 @@ def perform_action(inst):
 def perform(op):
     return llist('perform', op)
 
-def make_primitive_exp_ef(exp, machine, labels):
-    if is_constant_exp(exp):
-        c = constant_exp_value(exp)
-        return lambda: c
-    elif is_label_exp(exp):
-        insts = lookup_label(labels, label_exp_label(exp))
-        return lambda: insts
-    elif is_register_exp(exp):
-        r = get_register(machine, register_exp_reg(exp))
-        return lambda: get_contents(r)
-    else:
-        error('unknown expression type -- assemble', exp)
+<CHUNK REF="make_primitive_exp"/>
 
 def make_operation_exp_ef(exp, machine, labels, operations):
     op = lookup_prim(op_exp_op(exp), operations)
@@ -1391,12 +1242,7 @@ def make_operation_exp_ef(exp, machine, labels, operations):
 def op_exp_op(operation_exp):
     return head(tail(head(operation_exp)))
 
-def lookup_prim(symbol, operations):
-    val = assoc(symbol, operations)
-    if is_none(val):
-        return error('unknown operation -- assemble', symbol)
-    else:
-        return head(tail(val))
+<CHUNK REF="lookup_prim"/>
 
 # PAIR OPERATIONS
 

@@ -172,8 +172,8 @@ export const processSnippetJson = (node, snippet) => {
       }
 
       const provided = evaluatorRequires(node, recursiveGetRequires);
-      // Section 3.4 of the Scheme and Python editions opens in the language with
-      // threads
+      // Section 3.4 of the Scheme and Python editions opens in the language
+      // with threads
       const concurrent = lang.key !== "js" && /^3\.4(\.|$)/.test(chapterIndex);
       // A snippet may show a new version of functions that it requires
       const own = lang.key === "js" ? topLevelNames(codeStr_run) : [];
@@ -193,9 +193,10 @@ export const processSnippetJson = (node, snippet) => {
         }
         if (provided.has(reqName)) continue;
         const snippetEntry = snippetStore[reqName];
-        const code = concurrent
-          ? snippetEntry?.codeStr?.replace(mitOnly.MIT_ONLY, "").trim()
-          : snippetEntry?.codeStr;
+        const code =
+          concurrent && lang.key === "scm"
+            ? snippetEntry?.codeStr?.replace(mitOnly.MIT_ONLY, "").trim()
+            : snippetEntry?.codeStr;
         if (!code || replacedBySnippet(code)) continue;
         // Neither Source nor Python hoists functions: a call at the top level that reaches
         // one of the snippet's functions has to come after its declaration. The
