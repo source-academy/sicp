@@ -46,7 +46,7 @@ The title page of each edition (authors and licences) is `front/<edition>.json`.
 
 ## Testing the example programs
 
-Generate the programs, then run them. Each is compared with the expected value in its `<EXPECTED>` tag. A folder limits a run, and limiting is worthwhile because a full run takes minutes.
+Generate the programs, then run them. A program with an `<EXPECTED>` tag is compared with that value. A program without one is not run, except in chapter 1 of SICPy, where it has to run without an error (see [`FAILS`](authoring.md#programs-snippet)). A folder limits a run, and limiting is worthwhile because a full run takes minutes.
 
 | Edition | Generate | Test | Runs with |
 | --- | --- | --- | --- |
