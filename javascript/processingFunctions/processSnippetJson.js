@@ -196,17 +196,20 @@ export const processSnippetJson = (node, snippet) => {
           ? snippetEntry?.codeStr?.replace(mitOnly.MIT_ONLY, "").trim()
           : snippetEntry?.codeStr;
         if (!code || replacedBySnippet(code)) continue;
-        // Source does not hoist functions: a call at the top level that reaches
+        // Neither Source nor Python hoists functions: a call at the top level that reaches
         // one of the snippet's functions has to come after its declaration. The
         // query system of section 4.4 reaches them indirectly.
+        const queries = /^4\.4(\.|$)/.test(chapterIndex);
         const usesSnippet =
           passedSnippet &&
-          own.length > 0 &&
           /^\w+\(/m.test(code) &&
-          (/^4\.4(\.|$)/.test(chapterIndex) ||
-            own.some(name =>
-              new RegExp(`^\\w+\\(.*\\b${name}\\b`, "m").test(code)
-            ));
+          (lang.key === "py"
+            ? queries
+            : own.length > 0 &&
+              (queries ||
+                own.some(name =>
+                  new RegExp(`^\\w+\\(.*\\b${name}\\b`, "m").test(code)
+                )));
         if (reqStrAfter || usesSnippet) {
           reqStrAfter += "\n\n" + code;
         } else {

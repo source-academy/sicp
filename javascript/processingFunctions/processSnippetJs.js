@@ -22,11 +22,15 @@ export const exampleNames = node =>
   );
 
 // Some programs are written for one of the book's own evaluators. The snippet
-// that SCHEMEEVALUATOR or JAVASCRIPTEVALUATOR names defines run_program, which
-// is given the program as data.
+// that SCHEMEEVALUATOR, JAVASCRIPTEVALUATOR or PYTHONEVALUATOR names defines
+// run_program, which is given the program as data.
 // What the evaluator defines is left out of the program that is given to it.
 export const evaluatorRequires = (node, collectRequires) => {
-  const tag = { scm: "SCHEMEEVALUATOR", js: "JAVASCRIPTEVALUATOR" }[lang.key];
+  const tag = {
+    scm: "SCHEMEEVALUATOR",
+    js: "JAVASCRIPTEVALUATOR",
+    py: "PYTHONEVALUATOR"
+  }[lang.key];
   const evaluator = tag && node.getElementsByTagName(tag)[0];
   const names = new Set();
   if (evaluator) {
@@ -48,10 +52,12 @@ export const runInEvaluator = (node, program, store, collectRequires) => {
     .filter(Boolean)
     .join("\n\n");
   const source = program.trim();
-  const call =
-    lang.key === "js"
-      ? `run_program(\`\n${source.replace(/\\|`|\$(?=\{)/g, "\\$&")}\n\`);`
-      : `(run-program '(\n${source}\n))`;
+  const call = {
+    js: () =>
+      `run_program(\`\n${source.replace(/\\|`|\$(?=\{)/g, "\\$&")}\n\`);`,
+    py: () => `run_program("""\n${source.replace(/\\|"/g, "\\$&")}\n""")`,
+    scm: () => `(run-program '(\n${source}\n))`
+  }[lang.key]();
   return `\n\n${evaluatorStr}\n\n${call}\n`;
 };
 
