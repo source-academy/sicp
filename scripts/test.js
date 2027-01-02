@@ -97,6 +97,10 @@ const NEEDS_OTHER_EVALUATOR =
 // The same for the SICPy programs that are written for those languages.
 const PY_NEEDS_OTHER_EVALUATOR = /[\\/]\d+_prime_sum_pair_non_det\.py$/;
 
+// The SICPy programs with threads, which run in Python §3 Concurrent. CPython
+// has no concurrent_execute, so it skips them.
+const PY_CONCURRENT = /chapter3[\\/]section4[\\/]subsection2[\\/]/;
+
 // The SICPy chapters whose programs all have to run, with or without an
 // expected value, unless they are marked "# fails:" or "# example:".
 const PY_ALL_RUN = /programs_py[\\/]chapter1[\\/]/;
@@ -261,7 +265,9 @@ async function test_python(file_path, expected_output) {
     // present, mirroring the JavaScript runner; default to chapter 4.
     const chapterMatch = /chapter=\s*(\d+)/.exec(source_code.split("\n")[0]);
     const chapter = chapterMatch ? parseInt(chapterMatch[1], 10) : 4;
-    const raw = await pyRunCode(source_code, chapter);
+    const raw = await pyRunCode(source_code, chapter, {
+      concurrent: PY_CONCURRENT.test(file_path)
+    });
 
     // Take the last non-empty line of stdout (mirrors run_py.py's behaviour).
     const lastLine = raw.trimEnd().split("\n").at(-1)?.trim() ?? "";
@@ -480,6 +486,10 @@ async function test_source(file_path) {
   if (IS_PYTHON) {
     if (PY_NEEDS_OTHER_EVALUATOR.test(file_path)) {
       console.log(`${file_path}: SKIPPED, it needs a non-deterministic evaluator`);
+      return;
+    }
+    if (USE_CPYTHON && PY_CONCURRENT.test(file_path)) {
+      console.log(`${file_path}: SKIPPED, it needs Python §3 Concurrent`);
       return;
     }
     return test_python(file_path, expected_output);
