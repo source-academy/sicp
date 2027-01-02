@@ -97,6 +97,10 @@ const NEEDS_OTHER_EVALUATOR =
 // The same for the SICPy programs that are written for those languages.
 const PY_NEEDS_OTHER_EVALUATOR = /[\\/]\d+_prime_sum_pair_non_det\.py$/;
 
+// The SICPy chapters whose programs all have to run, with or without an
+// expected value, unless they are marked "# fails:" or "# example:".
+const PY_ALL_RUN = /programs_py[\\/]chapter1[\\/]/;
+
 // The generator writes the expected output as a trailing comment, using the
 // edition's line-comment marker: "// expected: ..." (JS), "# expected: ..."
 // (Python), or "; expected: ..." (Scheme). See
@@ -228,12 +232,13 @@ function structEq(a, b) {
  * expected output. Falls back to CPython (run_py.py) when USE_CPYTHON is set.
  */
 async function test_python(file_path, expected_output) {
-  console.log(`${file_path}, expecting: ${expected_output}`);
+  console.log(`${file_path}, expecting: ${expected_output ?? "no error"}`);
 
   if (USE_CPYTHON) {
     // Original CPython path.
     try {
-      execFileSync(PYTHON, [PY_RUNNER, file_path, expected_output], {
+      const args = expected_output === undefined ? [] : [expected_output];
+      execFileSync(PYTHON, [PY_RUNNER, file_path, ...args], {
         stdio: "pipe", encoding: "utf-8"
       });
       console.log(colors.green("PASS"));
@@ -262,6 +267,7 @@ async function test_python(file_path, expected_output) {
     const lastLine = raw.trimEnd().split("\n").at(-1)?.trim() ?? "";
 
     const ok =
+      expected_output === undefined ||
       structEq(toStruct(lastLine), toStruct(expected_output)) ||
       lastLine === expected_output.trim() ||
       `'${lastLine}'` === expected_output.trim();
@@ -464,10 +470,12 @@ async function test_source(file_path) {
 
   // find the expected output (trailing "<comment> expected: ..." line)
   let mobj = EXPECTED_RE.exec(lines[lines.length - 1]);
-  if (!mobj) {
+  const runWithout =
+    IS_PYTHON && PY_ALL_RUN.test(Path.resolve(file_path)) && !/^# (fails|example):/m.test(source_code);
+  if (!mobj && !runWithout) {
     return;
   }
-  const expected_output = mobj[1];
+  const expected_output = mobj ? mobj[1] : undefined;
 
   if (IS_PYTHON) {
     if (PY_NEEDS_OTHER_EVALUATOR.test(file_path)) {
