@@ -100,7 +100,7 @@ const editions = [
     sources: "xml_py",
     tag: "PYTHON",
     definitions: pythonDefinitions,
-    checked: /^chapter1\//
+    checked: /^chapter[12]\//
   }
 ];
 
