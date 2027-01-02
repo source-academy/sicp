@@ -172,8 +172,9 @@ export const processSnippetJson = (node, snippet) => {
       }
 
       const provided = evaluatorRequires(node, recursiveGetRequires);
-      // Section 3.4 of the Scheme edition opens in the language with threads
-      const concurrent = lang.key === "scm" && /^3\.4(\.|$)/.test(chapterIndex);
+      // Section 3.4 of the Scheme and Python editions opens in the language with
+      // threads
+      const concurrent = lang.key !== "js" && /^3\.4(\.|$)/.test(chapterIndex);
       // A snippet may show a new version of functions that it requires
       const own = lang.key === "js" ? topLevelNames(codeStr_run) : [];
       const replacedBySnippet = code => {
