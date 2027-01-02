@@ -228,6 +228,10 @@ def t2():
 
 concurrent_execute(t1, t2)
       </PYTHON>
+      <PYTHON_RUN>
+<CHUNK REF="concurrent_execute_example"/>
+print(x)
+      </PYTHON_RUN>
     </SNIPPET>
     <SPLIT>
       <SCHEME>
@@ -408,6 +412,10 @@ def t2():
 
 concurrent_execute(s(t1), s(t2))
       </PYTHON>
+      <PYTHON_RUN>
+<CHUNK REF="serializer_example"/>
+print(x)
+      </PYTHON_RUN>
     </SNIPPET>
     can produce only two possible values for
     <SCHEMEINLINE>x</SCHEMEINLINE>, 101 or 121.
@@ -550,6 +558,10 @@ def t2():
 
 concurrent_execute(t1, s(t2))
       </PYTHON>
+      <PYTHON_RUN>
+<CHUNK REF="serializer_example_2"/>
+print(x)
+      </PYTHON_RUN>
     </SNIPPET>
     <LABEL NAME="ex:3_39"/>
   </EXERCISE>
@@ -579,6 +591,10 @@ def t2():
 
 concurrent_execute(t1, t2)
       </PYTHON>
+      <PYTHON_RUN>
+<CHUNK REF="serializer_example_3"/>
+print(x)
+      </PYTHON_RUN>
     </SNIPPET>
     <PDF_ONLY>\noindent</PDF_ONLY> Which of these possibilities remain if we instead use serialized
     <SPLITINLINE><SCHEME>procedures:</SCHEME>
@@ -610,6 +626,10 @@ def t2():
 
 concurrent_execute(s(t1), s(t2))
       </PYTHON>
+      <PYTHON_RUN>
+<CHUNK REF="serializer_example_4"/>
+print(x)
+      </PYTHON_RUN>
     </SNIPPET>
     <LABEL NAME="ex:3_40"/>
   </EXERCISE>
@@ -898,11 +918,34 @@ def exchange(account1, account2):
     section<SPACE/><REF NAME="sec:local-state-variables"/>, except that a
     serializer is provided to protect the balance variable, and the serializer
     is exported via message passing:
+    <SNIPPET HIDE="yes">
+      <NAME>make_account_and_serializer_threads_example</NAME>
+      <PYTHON>
+account = make_account_and_serializer(100)
+
+# lets the other thread run between the reading and the writing of the balance
+def slow_deposit():
+    old = account('balance')
+    yield_current_thread()
+    account('withdraw')(account('balance') - old)
+    account('deposit')(1)
+
+protected_deposit = account('serializer')(slow_deposit)
+
+def worker():
+    for i in range(10):
+        protected_deposit()
+
+concurrent_execute(worker, worker)
+print(account('balance'))
+      </PYTHON>
+    </SNIPPET>
     <SNIPPET CHAP="3">
       <INDEX><DECLARATION>make_account_and_serializer</DECLARATION></INDEX> 
       <NAME>make_account_and_serializer</NAME>
       <REQUIRES>serializer</REQUIRES>
       <!-- <EXPECTED>'all threads terminated'</EXPECTED> disabled: needs concurrent_execute primitive (see issue #1263) -->
+      <EXAMPLE>make_account_and_serializer_threads_example</EXAMPLE>
       <SCHEME>
 (define (make-account-and-serializer balance)
   (define (withdraw amount)
@@ -1354,11 +1397,34 @@ print(my_account('balance'))
 	<PYTHONINLINE>f</PYTHONINLINE>.
       </PYTHON>
     </SPLIT>
+    <SNIPPET HIDE="yes">
+      <NAME>serializer_threads_example</NAME>
+      <PYTHON>
+count = 0
+
+# lets the other thread run between the reading and the writing of count
+def increment():
+    global count
+    old = count
+    yield_current_thread()
+    count = old + 1
+
+s = make_serializer()
+
+def worker():
+    for i in range(10):
+        s(increment)()
+
+concurrent_execute(worker, worker)
+print(count)
+      </PYTHON>
+    </SNIPPET>
     <SNIPPET CHAP="3">
       <INDEX><DECLARATION>make_serializer</DECLARATION></INDEX> 
       <NAME>serializer</NAME>
       <REQUIRES>mutex</REQUIRES>
       <!-- <EXPECTED>'all threads terminated'</EXPECTED> disabled: needs concurrent_execute primitive (see issue #1263) -->
+      <EXAMPLE>serializer_threads_example</EXAMPLE>
       <SCHEME>
 (define (make-serializer)
   (let ((mutex (make-mutex)))
@@ -1430,10 +1496,35 @@ def make_serializer():
     <PYTHON>thread</PYTHON></SPLITINLINE> 
     is awakened when the mutex becomes available.</FOOTNOTE>
     To release the mutex, we set the cell contents to false.
+    <SNIPPET HIDE="yes">
+      <NAME>mutex_threads_example</NAME>
+      <PYTHON>
+count = 0
+
+# lets the other thread run between the reading and the writing of count
+def increment():
+    global count
+    old = count
+    yield_current_thread()
+    count = old + 1
+
+m = make_mutex()
+
+def worker():
+    for i in range(10):
+        m('acquire')
+        increment()
+        m('release')
+
+concurrent_execute(worker, worker)
+print(count)
+      </PYTHON>
+    </SNIPPET>
     <SNIPPET CHAP="3">
       <INDEX><DECLARATION>make_mutex</DECLARATION></INDEX> 
       <NAME>mutex</NAME>
       <!-- <EXPECTED>'all threads terminated'</EXPECTED> disabled: needs concurrent_execute primitive (see issue #1263) -->
+      <EXAMPLE>mutex_threads_example</EXAMPLE>
       <SCHEME>
 (define (make-mutex)
   (let ((cell (list false)))            
@@ -1483,10 +1574,40 @@ def clear(cell):
       <SCHEME>procedure:</SCHEME>
       <PYTHON>function:</PYTHON>
     </SPLITINLINE>
+    <SNIPPET HIDE="yes">
+      <NAME>test_and_set_threads_example</NAME>
+      <PYTHON>
+count = 0
+
+# lets the other thread run between the reading and the writing of count
+def increment():
+    global count
+    old = count
+    yield_current_thread()
+    count = old + 1
+
+cell = llist(False)
+
+# makes the testing and setting atomic
+def locked():
+    return without_interrupts(lambda: test_and_set(cell))
+
+def worker():
+    for i in range(10):
+        while locked():
+            yield_current_thread()
+        increment()
+        set_head(cell, False)
+
+concurrent_execute(worker, worker)
+print(count)
+      </PYTHON>
+    </SNIPPET>
     <SNIPPET CHAP="3">
       <INDEX><DECLARATION>test_and_set</DECLARATION></INDEX> 
       <NAME>test_and_set</NAME>
       <!-- <EXPECTED>'all threads terminated'</EXPECTED> disabled: needs concurrent_execute primitive (see issue #1263) -->
+      <EXAMPLE>test_and_set_threads_example</EXAMPLE>
       <SCHEME>
 (define (test-and-set! cell)
   (if (car cell)
