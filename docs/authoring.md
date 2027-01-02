@@ -49,6 +49,8 @@ In the rest of this page, `JAVASCRIPT` stands for `PYTHON` too: the tags `JAVASC
 | `JAVASCRIPT_PROMPT`, `JAVASCRIPT_OUTPUT` | shown in italics before and after the program |
 | `SCHEME`, `SCHEMEPROMPT`, `SCHEMEOUTPUT` | the original, for the comparison edition |
 
+In chapter 1 of SICPy the tests run every program, so one without `EXPECTED` has to run without an error, or be marked `FAILS`. A hidden snippet that is an `EXAMPLE` of another is run with that snippet, not on its own.
+
 A program that differs from the printed code in one place does not need a copy of it. `PART` names that place in the printed code, and is not visible to the reader:
 
 ```xml
