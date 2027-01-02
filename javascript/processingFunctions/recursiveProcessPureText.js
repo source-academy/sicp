@@ -84,7 +84,12 @@ const findCodeBlock = name => {
 const textOf = (node, options) => {
   const codeArr = [];
   recursiveProcessPureText(node.firstChild, codeArr, options);
-  return codeArr.join("").trim();
+  const code = codeArr.join("");
+  if (getEdition().language.key !== "py") return code.trim();
+  // A fragment can start indented, and in Python the indentation must follow
+  const fragment = code.replace(/^\s*\n/, "");
+  const indent = fragment.match(/^ */)[0].length;
+  return fragment.replace(new RegExp(`^ {0,${indent}}`, "gm"), "").trim();
 };
 
 // <CHUNK REF="a"/> stands for the code of snippet a. Each WITH inside it
