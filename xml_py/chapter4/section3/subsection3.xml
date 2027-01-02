@@ -485,6 +485,66 @@ def analyze(component):
         return error('unknown syntax -- analyze', component)
 </PYTHON>
     </SNIPPET>
+    <SNIPPET HIDE="yes">
+      <NAME>amb_run_program</NAME>
+      <REQUIRES>ambeval</REQUIRES>
+      <REQUIRES>analyze_amb</REQUIRES>
+      <REQUIRES>functions_4_1_2</REQUIRES>
+      <REQUIRES>functions_4_1_3</REQUIRES>
+      <REQUIRES>functions_4_1_4</REQUIRES>
+      <REQUIRES>the_global_environment</REQUIRES>
+      <PYTHON>
+# Evaluates a program in the amb evaluator of the book, and prints
+# its value. The statement "retry" asks for the next value of what
+# precedes it.
+def run_program(program_text):
+    def no_more_values():
+        return 'there are no more values'
+    retry = no_more_values
+    def success(value, next_alternative):
+        nonlocal retry
+        retry = next_alternative
+        return value
+    def is_retry(statement):
+        return is_name(statement) and symbol_of_name(statement) == 'retry'
+    def problem(statements):
+        return (None
+                if is_none(statements) or is_retry(head(statements))
+                else pair(head(statements), problem(tail(statements))))
+    def after(statements, count):
+        return (statements
+                if count == 0
+                else after(tail(statements), count - 1))
+    def run(statements, value):
+        if is_none(statements):
+            return value
+        elif is_retry(head(statements)):
+            return run(tail(statements), retry())
+        else:
+            # A program is one problem, so a later requirement
+            # can make an earlier amb choose again
+            statements_of_problem = problem(statements)
+            return run(after(statements, length(statements_of_problem)),
+                       ambeval(llist('sequence', statements_of_problem),
+                               env,
+                               success,
+                               no_more_values))
+    # functions that the programs use, in addition to the evaluator's
+    env = extend_environment(
+              llist('math_sqrt', 'math_floor', 'is_integer'),
+              llist(llist('built_in', math_sqrt),
+                    llist('built_in', math_floor),
+                    llist('built_in', is_integer)),
+              the_global_environment)
+    program = parse(program_text)
+    value = run(sequence_statements(program)
+                if is_sequence(program)
+                else llist(program),
+                None)
+    if not is_none(value):
+        print(value)
+      </PYTHON>
+    </SNIPPET>
     <SNIPPET>
       <INDEX><DECLARATION>ambeval</DECLARATION></INDEX> 
       <NAME>ambeval</NAME>
