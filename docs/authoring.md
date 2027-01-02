@@ -42,6 +42,7 @@ In the rest of this page, `JAVASCRIPT` stands for `PYTHON` too: the tags `JAVASC
 | `JAVASCRIPTEVALUATOR` | the same for a JavaScript program of the online edition: the snippet defines `run_program`, which is given the program as a string |
 | `EXAMPLE` | a snippet that the runnable program appends |
 | `EXPECTED` | the value of the program, checked by the tests |
+| `FAILS` | why the program is meant to fail or loop; the tests do not run it |
 | `JAVASCRIPT` | the program as shown |
 | `JAVASCRIPT_RUN` | replaces `JAVASCRIPT` when the program is run by clicking it |
 | `JAVASCRIPT_TEST` | replaces both when the program is tested |

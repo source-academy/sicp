@@ -74,10 +74,14 @@ export const runInEvaluator = (
   return `\n\n${evaluatorStr}\n\n${call}\n`;
 };
 
+// The snippets that another snippet appends as its example
+const exampled = new Set();
+
 export const setupSnippetsJs = node => {
   const snippets = node.getElementsByTagName("SNIPPET");
   for (let i = 0; snippets[i]; i++) {
     const snippet = snippets[i];
+    for (const example of exampleNames(snippet)) exampled.add(example);
     const jsSnippet = snippet.getElementsByTagName(lang.blockTag)[0];
     let jsRunSnippet = snippet.getElementsByTagName(lang.runTag)[0];
     let jsTestSnippet = snippet.getElementsByTagName(lang.testTag)[0];
@@ -213,6 +217,26 @@ export const processSnippetJs = (node, writeTo, fileFormat) => {
               recursiveGetRequires
             )
       );
+      // A hidden example has no run link, and is run with what it is an example of
+      if (
+        lang.key === "py" &&
+        node.getAttribute("HIDE") === "yes" &&
+        exampled.has(nameStr)
+      ) {
+        writeTo.push(
+          "\n" + lang.commentPrefix + " example: run with its snippet\n"
+        );
+      }
+      // Why the program is meant to fail or loop: the tests do not run it
+      const failsNode = node.getElementsByTagName("FAILS")[0];
+      if (failsNode) {
+        writeTo.push(
+          "\n" +
+            lang.commentPrefix +
+            " fails: " +
+            failsNode.firstChild.nodeValue
+        );
+      }
       // SCHEMEEXPECTED is for results that differ in the Scheme edition only.
       const expectedNode =
         (lang.key === "scm" &&
