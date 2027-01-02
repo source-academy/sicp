@@ -95,12 +95,11 @@ const editions = [
     definitions: schemeDefinitions,
     checked: /./
   },
-  // The other chapters of SICPy still hold copies
   {
     sources: "xml_py",
     tag: "PYTHON",
     definitions: pythonDefinitions,
-    checked: /^chapter[1234]\//
+    checked: /./
   }
 ];
 
