@@ -38,7 +38,7 @@ In the rest of this page, `JAVASCRIPT` stands for `PYTHON` too: the tags `JAVASC
 | `SCHEMEEXPECTED` | the expected value of the Scheme program, where it differs from `EXPECTED` or only Scheme has one |
 | `SCHEMEEXAMPLE` | like `EXAMPLE`, for an example that only the Scheme code has |
 | `SCHEMEEVALUATOR` | the snippet defining `run-program`, for a Scheme program that runs in one of the book's evaluators |
-| `PYTHONEVALUATOR` | the same for a Python program: the snippet defines `run_program`, which is given the program as a string |
+| `PYTHONEVALUATOR` | the same for a Python program: the snippet defines `run_program`, which is given the program as a string. The run link of the web edition puts the program into the Repl tab of the `repl` module; the tests call `run_program` with it |
 | `JAVASCRIPTEVALUATOR` | the same for a JavaScript program of the online edition: the snippet defines `run_program`, which is given the program as a string |
 | `EXAMPLE` | a snippet that the runnable program appends |
 | `EXPECTED` | the value of the program, checked by the tests |

@@ -243,7 +243,8 @@ export const processSnippetJson = (node, snippet) => {
         node,
         unwrapped,
         snippetStore,
-        recursiveGetRequires
+        recursiveGetRequires,
+        { repl: lang.key === "py" }
       );
       const program =
         lang.key === "js" ? insertSemicolons(evaluated) : evaluated;

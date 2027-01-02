@@ -45,17 +45,30 @@ export const evaluatorRequires = (node, collectRequires) => {
 export const snippetChapter = (node, provided) =>
   provided.size > 0 ? "4" : node.getAttribute("CHAP");
 
-export const runInEvaluator = (node, program, store, collectRequires) => {
+// With repl, the program is not run: it is put into the editor of the Repl tab,
+// which gives its text to run_program. The tests have no repl module.
+export const runInEvaluator = (
+  node,
+  program,
+  store,
+  collectRequires,
+  { repl = false } = {}
+) => {
   const names = evaluatorRequires(node, collectRequires);
   if (names.size === 0) return program;
   const evaluatorStr = Array.from(names, name => store[name]?.codeStr)
     .filter(Boolean)
     .join("\n\n");
   const source = program.trim();
+  const literal = () => `"""\n${source.replace(/\\|"/g, "\\$&")}\n"""`;
+  if (repl) {
+    // Python allows imports only before all other statements
+    return `\n\n# Press Run, then press Run in the Repl tab to evaluate the example.\nfrom repl import set_evaluator, set_program_text\n\n${evaluatorStr}\n\nset_evaluator(run_program)\nset_program_text(${literal()})\n`;
+  }
   const call = {
     js: () =>
       `run_program(\`\n${source.replace(/\\|`|\$(?=\{)/g, "\\$&")}\n\`);`,
-    py: () => `run_program("""\n${source.replace(/\\|"/g, "\\$&")}\n""")`,
+    py: () => `run_program(${literal()})`,
     scm: () => `(run-program '(\n${source}\n))`
   }[lang.key]();
   return `\n\n${evaluatorStr}\n\n${call}\n`;
